@@ -127,12 +127,19 @@ describe('when the server says no', () => {
   });
 });
 
+describe('ApiError.isSignedOut', () => {
+  test('is true only for an expired or missing session', () => {
+    expect(new ApiError(401, 'sign in').isSignedOut).toBe(true);
+    expect(new ApiError(403, 'no').isSignedOut).toBe(false);
+  });
+});
+
 describe('ApiError.isPermanent', () => {
   test.each([400, 403, 404, 409, 413, 422])('%i will never succeed if sent again', (status) => {
     expect(new ApiError(status, 'no').isPermanent).toBe(true);
   });
 
-  test.each([408, 429, 500, 503])('%i may succeed later', (status) => {
+  test.each([401, 408, 429, 500, 503])('%i may succeed later', (status) => {
     expect(new ApiError(status, 'later').isPermanent).toBe(false);
   });
 });

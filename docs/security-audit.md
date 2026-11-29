@@ -7,8 +7,10 @@
 
 1. **Independent code review.** A reviewer who had not written the code read every route, the SQL and the
    mobile client, and was asked for concrete attack scenarios rather than general advice.
-2. **Reproduction.** Each finding that could be exercised was turned into an automated test that failed
-   before the fix and passes after it. Those tests now run with `npm test` in `server/` and `mobile/`.
+2. **Tests for the fixes.** Each finding that could be exercised has an automated test stating the
+   behaviour now required, named under each finding below. They were written together with the fixes
+   and pass now; they were not run against the unfixed code. They run with `npm test` in `server/` and
+   `mobile/`.
 3. **Automated checks.** `npm run check:security` (database permissions), `npm audit` on both JavaScript
    projects, and a scan of the whole Git history for secrets.
 
@@ -121,7 +123,7 @@ function. Both need a retention policy from the organisation's owner.
 | --- | --- | --- |
 | 7 | Unreadable selfies are flagged, so they no longer block the retry queue | `face-check.test.ts` |
 | 8 | Push tokens must look like Expo tokens; five per user at most; batches fail independently | `leave-and-push.test.ts` |
-| 9 | The live-updates handshake handles a dropped connection and refuses large incoming messages | covered by review |
+| 9 | The live-updates handshake handles a dropped connection and refuses large incoming messages | not tested (who may listen is tested in `live-updates.test.ts`) |
 | 11 | The "cannot change yourself" rule is enforced in the database comparison, not by comparing text | `organisations.test.ts` |
 | 12 | Bad JSON gives 400, an oversized upload 413, an impossible date 400 | `hardening.test.ts`, `read-body.test.ts` |
 | 13 | The face service refuses images over 40 million pixels, runs the model off the main thread, has no public documentation page; its dependencies are pinned and model files are checked against a fingerprint | checked by hand |

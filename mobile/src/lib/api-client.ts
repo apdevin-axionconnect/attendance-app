@@ -32,10 +32,21 @@ export class ApiError extends Error {
     this.status = status;
   }
 
-  /** True when sending the same request again could never succeed. */
+  /** True when the session has expired or been revoked: the user must sign in again. */
+  get isSignedOut(): boolean {
+    return this.status === HTTP_UNAUTHORIZED;
+  }
+
+  /**
+   * True when sending the same request again could never succeed.
+   *
+   * Three refusals are NOT permanent, because the same request will pass
+   * later: 401 (after signing in again), 408 (a timeout) and 429 (asked too
+   * often).
+   */
   get isPermanent(): boolean {
     const isClientMistake = this.status >= 400 && this.status < 500;
-    const mayPassLater = this.status === 408 || this.status === 429;
+    const mayPassLater = this.status === HTTP_UNAUTHORIZED || this.status === 408 || this.status === 429;
     return isClientMistake && !mayPassLater;
   }
 }

@@ -142,10 +142,7 @@ export class OfflineFirstPunchRepository implements PunchRepository {
 
   private async sendOne(queued: PendingPunch, now: Date): Promise<void> {
     if (queued.selfieFileName) {
-      // If the selfie file has gone missing, the punch is still sent. The
-      // server flags it "no selfie" for an admin, which is better than the
-      // punch never arriving and blocking everything queued behind it.
-      await this.server.uploadSelfie(queued.clientEventId, queued.selfieFileName);
+      await this.uploadSelfieIfPossible(queued.clientEventId, queued.selfieFileName);
     }
     await this.server.submitPunch(queued, wasMadeOffline(queued, now));
 
@@ -153,6 +150,26 @@ export class OfflineFirstPunchRepository implements PunchRepository {
     await this.queue.remove(queued.clientEventId);
     if (queued.selfieFileName) {
       this.server.discardSelfie(queued.selfieFileName);
+    }
+  }
+
+  /**
+   * Uploads the selfie, but never lets the selfie cost the punch.
+   *
+   * If the file has gone missing, or the server refuses it for good (too
+   * large, not a JPEG), the punch is still sent. The server then flags it
+   * "no selfie" for an admin to review, which is far better than the
+   * clock-in itself being thrown away. A failure that may pass later (no
+   * connection, signed out) is passed on, so the whole punch is retried.
+   */
+  private async uploadSelfieIfPossible(clientEventId: string, selfieFileName: string): Promise<void> {
+    try {
+      await this.server.uploadSelfie(clientEventId, selfieFileName);
+    } catch (error) {
+      const isRefusedForGood = error instanceof ApiError && error.isPermanent;
+      if (!isRefusedForGood) {
+        throw error;
+      }
     }
   }
 
@@ -172,7 +189,9 @@ export class OfflineFirstPunchRepository implements PunchRepository {
     }
 
     await this.queue.markFailed(queued.clientEventId, message);
-    // Still offline: the remaining punches would fail the same way.
-    return error instanceof NetworkError;
+    // Still offline, or signed out: the remaining punches would fail the
+    // same way. They stay queued and are sent after the next sign-in.
+    const isSignedOut = error instanceof ApiError && error.isSignedOut;
+    return error instanceof NetworkError || isSignedOut;
   }
 }

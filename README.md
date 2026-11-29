@@ -144,15 +144,16 @@ an Android app with the package name `com.attendance.app`, download
 | ------------------------ | --------- | --------------------------------------------------------------- |
 | `npm run typecheck`      | both      | TypeScript type check                                           |
 | `npm run lint`           | `mobile/` | ESLint                                                          |
-| `npm test`               | `mobile/` | Jest: 215 tests of the logic, components and screens            |
-| `npm test`               | `server/` | Jest: 155 tests of input checking and every API route           |
+| `npm test`               | `mobile/` | Jest: 240 tests of the logic, phone storage, components and screens |
+| `npm test`               | `server/` | Jest: 160 tests with a test database (25 without one)          |
 | `npm run test:policy`    | `server/` | Runs the policy example days through the SQL roll-up on the database |
 | `npm run check:security` | `server/` | Row-level security on every table, private selfies, zero duplicate punches |
 
 ### About the tests
 
-**Mobile** tests need nothing but `npm install`. The phone's parts (camera, GPS, storage, network) are
-replaced by stand-ins, so they test the app's logic and screens, not the hardware.
+**Mobile** tests need nothing but `npm install`. The phone's parts (camera, GPS, network) are replaced
+by stand-ins, so they test the app's logic and screens, not the hardware. The phone's SQLite database is
+replaced by Node's built-in SQLite, so the app's real SQL does run.
 
 **Server** tests come in two kinds. The input-checking tests always run. The API tests call the real
 application against a real Postgres database, because the most important rules (row-level security,

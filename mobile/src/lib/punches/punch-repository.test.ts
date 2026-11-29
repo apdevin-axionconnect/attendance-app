@@ -58,6 +58,8 @@ class FakeServer implements PunchServer {
   /** When true, the punch IS stored but the answer never reaches the phone. */
   loseTheAnswer = false;
   selfieFileExists = true;
+  /** Set to make only the selfie upload fail. */
+  selfieUploadFailsWith: Error | null = null;
   /** Runs in the middle of submitPunch, to stage something happening during a sync. */
   whileSubmitting: (() => Promise<void>) | null = null;
 
@@ -69,6 +71,7 @@ class FakeServer implements PunchServer {
   }
   async uploadSelfie(_clientEventId: string, selfieFileName: string) {
     if (this.failWith) throw this.failWith;
+    if (this.selfieUploadFailsWith) throw this.selfieUploadFailsWith;
     if (!this.selfieFileExists) return false;
     this.uploadedSelfies.push(selfieFileName);
     return true;
@@ -290,6 +293,64 @@ describe('a punch the server refuses for good', () => {
 
     expect(queue.rows[0].refusedReason).toBeNull();
     expect(queue.rows[0].attempts).toBe(1);
+  });
+});
+
+describe('failures that must never cost a punch', () => {
+  test('an expired session keeps the punch waiting, and it is sent after signing in again', async () => {
+    const { repository, server, queue } = setUp();
+    await repository.record(punchDraft());
+    server.failWith = new ApiError(401, 'Your session has expired. Please sign in again.');
+
+    await repository.sync({ force: true });
+
+    expect(queue.rows).toHaveLength(1);
+    expect(queue.rows[0].refusedReason).toBeNull();
+    expect(await repository.countPending()).toBe(1);
+
+    server.failWith = null; // the person has signed in again
+    await repository.sync({ force: true });
+
+    expect(server.stored.size).toBe(1);
+    expect(queue.rows).toHaveLength(0);
+  });
+
+  test('an expired session stops the run, so the rest of the queue is not tried', async () => {
+    const { repository, server } = setUp();
+    await repository.record(punchDraft({ clientEventId: 'first' }));
+    await repository.record(punchDraft({ clientEventId: 'second', type: 'out' }));
+    server.failWith = new ApiError(401, 'Your session has expired.');
+
+    await repository.sync({ force: true });
+
+    expect(server.submitAttempts).toBe(1);
+  });
+
+  test('a selfie the server refuses does not cost the punch: it is sent without the selfie', async () => {
+    const { repository, server, queue } = setUp();
+    await repository.record(punchDraft({ selfieFileName: 'event-1.jpg' }));
+    server.selfieUploadFailsWith = new ApiError(413, 'The photo is too large.');
+
+    await repository.sync({ force: true });
+
+    expect(server.stored.size).toBe(1);
+    expect(queue.rows).toHaveLength(0);
+  });
+
+  test('a selfie upload that fails for lack of connection is retried with the punch', async () => {
+    const { repository, server, queue } = setUp();
+    await repository.record(punchDraft({ selfieFileName: 'event-1.jpg' }));
+    server.selfieUploadFailsWith = new NetworkError();
+
+    await repository.sync({ force: true });
+    expect(server.stored.size).toBe(0);
+    expect(queue.rows[0].refusedReason).toBeNull();
+
+    server.selfieUploadFailsWith = null;
+    await repository.sync({ force: true });
+
+    expect(server.uploadedSelfies).toEqual(['event-1.jpg']);
+    expect(server.stored.size).toBe(1);
   });
 });
 

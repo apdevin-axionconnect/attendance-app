@@ -56,3 +56,9 @@ jest.mock('@/lib/local-cache', () => {
     clearCachedAnswersForTests: () => savedAnswers.clear(),
   };
 });
+
+// How long a test waits for something to appear on screen. The default of
+// one second is too short for the first test of a file when many files are
+// starting at once on a slow machine, which made tests fail now and then.
+const { configure } = jest.requireActual('@testing-library/react-native');
+configure({ asyncUtilTimeout: 10_000 });

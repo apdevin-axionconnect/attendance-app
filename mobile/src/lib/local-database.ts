@@ -53,9 +53,14 @@ async function applyMigrations(database: SQLite.SQLiteDatabase): Promise<void> {
   const appliedCount = row?.user_version ?? 0;
 
   for (let index = appliedCount; index < MIGRATIONS.length; index += 1) {
-    await database.execAsync(MIGRATIONS[index]);
-    // PRAGMA does not accept a "?" placeholder; the value is a number we computed.
-    await database.execAsync(`PRAGMA user_version = ${index + 1}`);
+    // The change and the note that it was applied are saved together or not
+    // at all. If the app were killed between the two, the change would run
+    // again on the next start and fail ("column already exists").
+    await database.withTransactionAsync(async () => {
+      await database.execAsync(MIGRATIONS[index]);
+      // PRAGMA does not accept a "?" placeholder; the value is a number we computed.
+      await database.execAsync(`PRAGMA user_version = ${index + 1}`);
+    });
   }
 }
 
