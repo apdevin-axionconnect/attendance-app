@@ -99,3 +99,41 @@ export function validateInviteCode(code: string): string | null {
   }
   return null;
 }
+
+/** Same limit as the check constraint on shifts.grace_minutes in db/schema.sql. */
+const MAX_GRACE_MINUTES = 120;
+
+export function validateShiftName(name: string): string | null {
+  if (name.trim().length < MIN_NAME_LENGTH) {
+    return 'Enter a name for this shift.';
+  }
+  return null;
+}
+
+/** Accepts a 24-hour clock time written as HH:MM, such as 09:30. */
+export function validateTimeOfDay(timeText: string): string | null {
+  const text = timeText.trim();
+  const parts = text.split(':');
+  const hours = Number(parts[0]);
+  const minutes = Number(parts[1]);
+
+  const isValid =
+    text.length === 'HH:MM'.length &&
+    parts.length === 2 &&
+    Number.isInteger(hours) &&
+    Number.isInteger(minutes) &&
+    hours >= 0 &&
+    hours <= 23 &&
+    minutes >= 0 &&
+    minutes <= 59;
+  return isValid ? null : 'Use HH:MM, like 09:30.';
+}
+
+export function validateGraceMinutes(graceText: string): string | null {
+  const grace = Number(graceText.trim());
+  const isWholeNumber = graceText.trim().length > 0 && Number.isInteger(grace);
+  if (!isWholeNumber || grace < 0 || grace > MAX_GRACE_MINUTES) {
+    return `Enter a whole number from 0 to ${MAX_GRACE_MINUTES}.`;
+  }
+  return null;
+}

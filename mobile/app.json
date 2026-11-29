@@ -47,7 +47,8 @@
           "locationWhenInUsePermission": "Attendance uses your location to check that you are at your work site when you clock in."
         }
       ],
-      "expo-sqlite"
+      "expo-sqlite",
+      "expo-sharing"
     ],
     "experiments": {
       "typedRoutes": true,

@@ -6,11 +6,14 @@ import { auth } from './auth.ts';
 import { config } from './config.ts';
 import { HttpError } from './http/http-error.ts';
 import { attachLiveUpdates } from './realtime/live-updates.ts';
+import { startScheduler } from './jobs/scheduler.ts';
 import { boardRouter } from './routes/board.ts';
 import { membersRouter } from './routes/members.ts';
 import { organisationsRouter } from './routes/organisations.ts';
 import { profileRouter } from './routes/profile.ts';
 import { punchesRouter } from './routes/punches.ts';
+import { reportsRouter } from './routes/reports.ts';
+import { shiftsRouter } from './routes/shifts.ts';
 import { sitesRouter } from './routes/sites.ts';
 
 /** Postgres error code for a malformed value, such as an id in the URL that is not a UUID. */
@@ -34,6 +37,8 @@ app.use('/api', membersRouter);
 app.use('/api', sitesRouter);
 app.use('/api', punchesRouter);
 app.use('/api', boardRouter);
+app.use('/api', shiftsRouter);
+app.use('/api', reportsRouter);
 
 // Every error thrown in a route ends up here. An HttpError carries a message
 // written for the user; anything else is logged and hidden from the phone.
@@ -56,3 +61,6 @@ const server = app.listen(config.port, () => {
 
 // The admin board's live updates share the same port, over a WebSocket.
 attachLiveUpdates(server);
+
+// Hourly background jobs, such as the attendance roll-up.
+startScheduler();

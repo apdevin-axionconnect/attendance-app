@@ -10,7 +10,8 @@
     "dev": "node --env-file=.env --watch src/index.ts",
     "start": "node --env-file=.env src/index.ts",
     "db:setup": "node --env-file=.env src/db/setup.ts",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "test:policy": "node --env-file=.env scripts/compare-policy-with-sql.ts"
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.29",

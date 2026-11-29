@@ -34,3 +34,21 @@ export function capitalise(text: string): string {
   }
   return text[0].toUpperCase() + text.slice(1);
 }
+
+/** A Date as "YYYY-MM", the way the reports API names a month. */
+export function toMonthKey(date: Date): string {
+  return toIsoDate(date).slice(0, 'YYYY-MM'.length);
+}
+
+/** Moves a "YYYY-MM" month forwards or backwards by a number of months. */
+export function addMonths(monthKey: string, change: number): string {
+  const [year, month] = monthKey.split('-').map(Number);
+  // Day 1, so that no month is ever skipped because it is shorter.
+  return toMonthKey(new Date(year, month - 1 + change, 1));
+}
+
+/** "2026-11" -> "November 2026". */
+export function formatMonth(monthKey: string): string {
+  const [year, month] = monthKey.split('-').map(Number);
+  return new Date(year, month - 1, 1).toLocaleDateString([], { month: 'long', year: 'numeric' });
+}

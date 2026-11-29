@@ -5,6 +5,7 @@ import { withUserContext } from '../db/pool.ts';
 import { HttpError } from '../http/http-error.ts';
 import { readOptionalDate, readPathParam, readRequiredChoice } from '../http/read-body.ts';
 import { requireSession } from '../middleware/require-session.ts';
+import { rollUpAroundPunch } from '../jobs/rollup.ts';
 import { publishPunchChanged } from '../realtime/punch-events.ts';
 import { PUNCH_COLUMNS } from './punches.ts';
 
@@ -99,7 +100,7 @@ boardRouter.patch('/punches/:punchId/review', requireSession, async (req, res) =
   const punchId = readPathParam(req.params.punchId);
   const decision = readRequiredChoice(req.body, 'status', REVIEW_DECISIONS);
 
-  const orgId = await withUserContext(userId, async (client) => {
+  const reviewed = await withUserContext(userId, async (client) => {
     const me = await requireManager(client, userId);
     // Only a punch that is still flagged can be decided, so two admins
     // tapping at the same moment cannot overwrite each other.
@@ -112,10 +113,14 @@ boardRouter.patch('/punches/:punchId/review', requireSession, async (req, res) =
     if (result.rowCount === 0) {
       throw new HttpError(404, 'This punch was not found or has already been reviewed.');
     }
-    return me.org_id;
+    return { orgId: me.org_id, ...result.rows[0] };
   });
 
-  publishPunchChanged(orgId);
+  // The decision changes what that day adds up to, even if it was last week,
+  // so the day is recalculated straight away rather than left wrong.
+  await rollUpAroundPunch(reviewed.membership_id, reviewed.work_date);
+
+  publishPunchChanged(reviewed.orgId);
   res.json({ message: `Punch ${decision}.` });
 });
 

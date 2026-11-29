@@ -140,3 +140,22 @@ export function readRequiredDate(value: unknown, field: string): string {
   }
   return date;
 }
+
+/** Reads a time of day written as "HH:MM" on the 24-hour clock, such as "09:30". */
+export function readRequiredTime(body: unknown, field: string): string {
+  const value = readField(body, field);
+  if (typeof value !== 'string' || !isTimeOfDay(value)) {
+    throw new HttpError(400, `"${field}" must be a time written as HH:MM, for example 09:30.`);
+  }
+  return value;
+}
+
+function isTimeOfDay(value: string): boolean {
+  const parts = value.split(':');
+  if (value.length !== 'HH:MM'.length || parts.length !== 2) {
+    return false;
+  }
+  const hours = Number(parts[0]);
+  const minutes = Number(parts[1]);
+  return Number.isInteger(hours) && Number.isInteger(minutes) && hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
+}

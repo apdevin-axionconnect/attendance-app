@@ -4,10 +4,13 @@ import { test } from 'node:test';
 
 import {
   validateEmail,
+  validateGraceMinutes,
   validateFullName,
   validateInviteCode,
   validateOrganisationName,
   validatePassword,
+  validateRadius,
+  validateTimeOfDay,
 } from './validation.ts';
 
 test('accepts well-formed input', () => {
@@ -38,4 +41,21 @@ test('checks organisation names and invite codes', () => {
   assert.notEqual(validateOrganisationName('x'.repeat(81)), null);
   assert.equal(validateInviteCode(' ab12cd34 '), null);
   assert.notEqual(validateInviteCode('   '), null);
+});
+
+test('checks sites and shifts', () => {
+  assert.equal(validateRadius('100'), null);
+  assert.notEqual(validateRadius('19'), null);
+  assert.notEqual(validateRadius('5001'), null);
+  assert.notEqual(validateRadius('12.5'), null);
+  assert.notEqual(validateRadius(''), null);
+
+  assert.equal(validateTimeOfDay('09:30'), null);
+  assert.equal(validateTimeOfDay('23:59'), null);
+  for (const bad of ['', '9:30', '24:00', '09:60', '0930', 'ab:cd', '09:30:00']) {
+    assert.notEqual(validateTimeOfDay(bad), null, `expected "${bad}" to be rejected`);
+  }
+
+  assert.equal(validateGraceMinutes('0'), null);
+  assert.notEqual(validateGraceMinutes('121'), null);
 });

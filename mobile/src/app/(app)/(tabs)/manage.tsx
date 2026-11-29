@@ -19,6 +19,8 @@ type ManageLink = {
 const MANAGE_LINKS: ManageLink[] = [
   { title: 'Team', subtitle: 'Invite code, members and roles', icon: 'people-outline', href: '/team' },
   { title: 'Sites', subtitle: 'Work locations and who clocks in there', icon: 'location-outline', href: '/sites' },
+  { title: 'Shifts', subtitle: 'Working hours and who is on them', icon: 'time-outline', href: '/shifts' },
+  { title: 'Reports', subtitle: 'Monthly attendance and CSV export', icon: 'bar-chart-outline', href: '/reports' },
 ];
 
 /** Admin and manager tab: one menu for everything that sets up the organisation. */

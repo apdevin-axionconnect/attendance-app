@@ -231,3 +231,62 @@ export function fetchMemberDay(membershipId: string): Promise<MemberDay> {
 export function selfieUrl(punchId: string): string {
   return `${API_URL}/api/punches/${punchId}/selfie`;
 }
+
+// ---------------------------------------------------------------------
+// Shifts and reports (Exercise 7)
+// ---------------------------------------------------------------------
+
+export type Shift = {
+  id: string;
+  name: string;
+  /** Clock times as "HH:MM". An end earlier than the start means an overnight shift. */
+  start_time: string;
+  end_time: string;
+  grace_minutes: number;
+};
+
+export type ManagedShift = Shift & {
+  assigned_count: number;
+};
+
+export type ShiftDetail = Shift & {
+  members: SiteMember[];
+};
+
+/** One member's line in the monthly report. */
+export type MonthlyReportRow = {
+  membership_id: string;
+  full_name: string;
+  present_days: number;
+  late_days: number;
+  half_days: number;
+  absent_days: number;
+  leave_days: number;
+  worked_minutes: number;
+  overtime_minutes: number;
+};
+
+export function fetchShifts(): Promise<ManagedShift[]> {
+  return request('GET', '/api/shifts');
+}
+
+export function createShift(shift: Omit<Shift, 'id'>): Promise<void> {
+  return request('POST', '/api/shifts', shift);
+}
+
+export function fetchShiftDetail(shiftId: string): Promise<ShiftDetail> {
+  return request('GET', `/api/shifts/${shiftId}`);
+}
+
+export function setShiftAssignment(shiftId: string, membershipId: string, isAssigned: boolean): Promise<void> {
+  return request(isAssigned ? 'PUT' : 'DELETE', `/api/shifts/${shiftId}/members/${membershipId}`);
+}
+
+/** month is written "YYYY-MM". */
+export function fetchMonthlyReport(month: string): Promise<MonthlyReportRow[]> {
+  return request('GET', `/api/reports/monthly?month=${month}`);
+}
+
+export function refreshMonthlyReport(month: string): Promise<void> {
+  return request('POST', `/api/reports/refresh?month=${month}`);
+}
