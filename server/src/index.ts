@@ -1,0 +1,43 @@
+import { toNodeHandler } from 'better-auth/node';
+import express, { type NextFunction, type Request, type Response } from 'express';
+import pg from 'pg';
+
+import { auth } from './auth.ts';
+import { config } from './config.ts';
+import { HttpError } from './http/http-error.ts';
+import { membersRouter } from './routes/members.ts';
+import { organisationsRouter } from './routes/organisations.ts';
+import { profileRouter } from './routes/profile.ts';
+
+/** Postgres error code for a malformed value, such as an id in the URL that is not a UUID. */
+const INVALID_TEXT_REPRESENTATION = '22P02';
+
+const app = express();
+
+// Sign-up, sign-in, sign-out and session endpoints. Mounted before
+// express.json() because Better Auth reads the request body itself.
+app.all('/api/auth/*splat', toNodeHandler(auth));
+
+app.use(express.json());
+app.use('/api', profileRouter);
+app.use('/api', organisationsRouter);
+app.use('/api', membersRouter);
+
+// Every error thrown in a route ends up here. An HttpError carries a message
+// written for the user; anything else is logged and hidden from the phone.
+app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (error instanceof HttpError) {
+    res.status(error.status).json({ message: error.message });
+    return;
+  }
+  if (error instanceof pg.DatabaseError && error.code === INVALID_TEXT_REPRESENTATION) {
+    res.status(400).json({ message: 'That id is not valid.' });
+    return;
+  }
+  console.error(error);
+  res.status(500).json({ message: 'Something went wrong. Please try again.' });
+});
+
+app.listen(config.port, () => {
+  console.log(`Attendance API listening on port ${config.port}`);
+});

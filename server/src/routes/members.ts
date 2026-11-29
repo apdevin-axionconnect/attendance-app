@@ -1,0 +1,79 @@
+import { Router } from 'express';
+
+import {
+  canManageOrganisation,
+  findCurrentMembership,
+  MEMBER_ROLES,
+  MEMBER_STATUSES,
+} from '../db/memberships.ts';
+import { withUserContext } from '../db/pool.ts';
+import { HttpError } from '../http/http-error.ts';
+import { readOptionalChoice } from '../http/read-body.ts';
+import { requireSession } from '../middleware/require-session.ts';
+
+export const membersRouter = Router();
+
+/** GET /api/members lists everyone in the caller's organisation. Admins and managers only. */
+membersRouter.get('/members', requireSession, async (_req, res) => {
+  const userId: string = res.locals.userId;
+
+  const members = await withUserContext(userId, async (client) => {
+    const me = await findCurrentMembership(client, userId);
+    if (!me || !canManageOrganisation(me.role)) {
+      throw new HttpError(403, 'Only admins can see the member list.');
+    }
+
+    // Row-level security already limits this to the caller's organisation;
+    // the org_id filter makes the intent obvious to the reader.
+    const result = await client.query(
+      `SELECT m.id, m.role, m.status, m.joined_at, p.full_name
+         FROM memberships m
+         JOIN profiles p ON p.id = m.user_id
+        WHERE m.org_id = $1
+        ORDER BY p.full_name`,
+      [me.org_id],
+    );
+    return result.rows;
+  });
+
+  res.json(members);
+});
+
+/**
+ * PATCH /api/members/:membershipId changes a member's role or status.
+ * Body: { role?: 'admin' | 'manager' | 'staff', status?: 'active' | 'removed' }
+ */
+membersRouter.patch('/members/:membershipId', requireSession, async (req, res) => {
+  const userId: string = res.locals.userId;
+  const membershipId = req.params.membershipId;
+  const newRole = readOptionalChoice(req.body, 'role', MEMBER_ROLES);
+  const newStatus = readOptionalChoice(req.body, 'status', MEMBER_STATUSES);
+
+  if (!newRole && !newStatus) {
+    throw new HttpError(400, 'Send a "role" or a "status" to change.');
+  }
+
+  await withUserContext(userId, async (client) => {
+    const me = await findCurrentMembership(client, userId);
+    if (!me || me.role !== 'admin') {
+      throw new HttpError(403, 'Only admins can change members.');
+    }
+    // Nobody can demote or remove themselves, so an organisation can never
+    // end up without an admin.
+    if (membershipId === me.id) {
+      throw new HttpError(400, "You can't change your own role or remove yourself.");
+    }
+
+    const result = await client.query(
+      `UPDATE memberships
+          SET role = COALESCE($1, role), status = COALESCE($2, status)
+        WHERE id = $3 AND org_id = $4`,
+      [newRole, newStatus, membershipId, me.org_id],
+    );
+    if (result.rowCount === 0) {
+      throw new HttpError(404, 'Member not found.');
+    }
+  });
+
+  res.json({ message: 'Member updated.' });
+});

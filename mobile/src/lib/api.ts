@@ -1,0 +1,97 @@
+import { authClient } from './auth-client';
+import { API_URL } from './env';
+import type { MemberRole, MemberStatus } from './roles';
+
+const HTTP_UNAUTHORIZED = 401;
+
+export type Profile = {
+  id: string;
+  full_name: string;
+  phone: string | null;
+  created_at: string;
+};
+
+/** The signed-in user's place in their organisation. */
+export type Membership = {
+  id: string;
+  org_id: string;
+  org_name: string;
+  role: MemberRole;
+  /** Only sent to admins and managers; null for staff. */
+  invite_code: string | null;
+};
+
+/** One row of the admin's member list. */
+export type Member = {
+  id: string;
+  full_name: string;
+  role: MemberRole;
+  status: MemberStatus;
+  joined_at: string;
+};
+
+/**
+ * Sends one request to our API as the signed-in user and returns the JSON
+ * answer. Screens never call fetch directly; they use the named functions
+ * at the bottom of this file.
+ *
+ * If the server says the session is no longer valid (expired or revoked),
+ * we sign out locally, and the route guard in app/_layout.tsx sends the
+ * user back to the sign-in screen.
+ */
+async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: object): Promise<T> {
+  const sessionCookie = await authClient.getCookie();
+
+  let response: Response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      method,
+      headers: { Cookie: sessionCookie, 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+      // We attach the session ourselves, so the platform must not add its own cookies.
+      credentials: 'omit',
+    });
+  } catch {
+    throw new Error("Can't reach the server. Check your internet connection and try again.");
+  }
+
+  if (response.status === HTTP_UNAUTHORIZED) {
+    await authClient.signOut();
+    throw new Error('Your session has expired. Please sign in again.');
+  }
+
+  const answer = await response.json();
+  if (!response.ok) {
+    // The server writes its error messages for the user (see HttpError on the server).
+    throw new Error(answer.message ?? 'Something went wrong. Please try again.');
+  }
+  return answer;
+}
+
+export function fetchMyProfile(): Promise<Profile> {
+  return request('GET', '/api/me');
+}
+
+/** Resolves to null when the user has not created or joined an organisation yet. */
+export function fetchMyMembership(): Promise<Membership | null> {
+  return request('GET', '/api/membership');
+}
+
+export function createOrganisation(name: string): Promise<void> {
+  return request('POST', '/api/organisations', { name });
+}
+
+export function joinOrganisation(code: string): Promise<void> {
+  return request('POST', '/api/organisations/join', { code });
+}
+
+export function fetchMembers(): Promise<Member[]> {
+  return request('GET', '/api/members');
+}
+
+export function updateMember(
+  membershipId: string,
+  change: { role?: MemberRole; status?: MemberStatus },
+): Promise<void> {
+  return request('PATCH', `/api/members/${membershipId}`, change);
+}

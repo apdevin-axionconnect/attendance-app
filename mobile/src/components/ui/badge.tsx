@@ -1,0 +1,40 @@
+import { StyleSheet, Text, View } from 'react-native';
+
+import { colors, radius, spacing } from '@/theme/tokens';
+
+type BadgeTone = 'primary' | 'neutral' | 'danger';
+
+type BadgeProps = {
+  label: string;
+  tone?: BadgeTone;
+};
+
+const TONE_COLORS: Record<BadgeTone, { background: string; text: string }> = {
+  primary: { background: colors.primarySoft, text: colors.primary },
+  neutral: { background: colors.surfaceMuted, text: colors.textMuted },
+  danger: { background: colors.dangerSoft, text: colors.danger },
+};
+
+/** Small coloured label, used for roles and statuses. */
+export function Badge({ label, tone = 'neutral' }: BadgeProps) {
+  const toneColors = TONE_COLORS[tone];
+
+  return (
+    <View style={[styles.badge, { backgroundColor: toneColors.background }]}>
+      <Text style={[styles.label, { color: toneColors.text }]}>{label}</Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  badge: {
+    alignSelf: 'flex-start',
+    paddingHorizontal: spacing.sm + spacing.xs,
+    paddingVertical: spacing.xs,
+    borderRadius: radius.pill,
+  },
+  label: {
+    fontSize: 13,
+    fontWeight: '600',
+  },
+});
