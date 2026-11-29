@@ -69,6 +69,11 @@ export default function FlaggedScreen() {
               )}
               <Badge label={capitalise(punch.flag_reason ?? 'flagged')} tone="warning" />
               {punch.is_offline && <Badge label="Made offline" />}
+              {punch.face_score !== null && (
+                <Text style={typography.caption}>
+                  Face match {Math.round(punch.face_score * 100)}% (compared with their enrolled face)
+                </Text>
+              )}
             </View>
           </View>
 

@@ -3,6 +3,7 @@ import pg from 'pg';
 
 import { requireMembership } from '../db/memberships.ts';
 import { withUserContext } from '../db/pool.ts';
+import { verifyPunchFace } from '../face/verify-punch.ts';
 import { HttpError } from '../http/http-error.ts';
 import {
   readBoolean,
@@ -103,6 +104,12 @@ punchesRouter.post('/punches', requireSession, async (req, res) => {
 
     publishPunchChanged(punch.org_id);
     res.status(201).json(punch);
+
+    // The answer has already been sent. The face check runs afterwards, so
+    // a slow or broken face service can never delay or block clocking in.
+    if (punch.has_selfie) {
+      verifyPunchFace(punch.id).catch((error) => console.error('Face check failed:', error));
+    }
   } catch (error) {
     if (error instanceof pg.DatabaseError && error.code === INSUFFICIENT_PRIVILEGE) {
       throw new HttpError(403, 'You are not assigned to this site. Ask your admin.');

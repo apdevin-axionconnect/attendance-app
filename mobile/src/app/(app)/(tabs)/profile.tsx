@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { FaceVerificationCard } from '@/components/face-verification-card';
 import { RoleBadge } from '@/components/role-badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -53,6 +54,8 @@ export default function ProfileScreen() {
         <Text style={typography.heading}>{membership.org_name}</Text>
         <RoleBadge role={membership.role} />
       </Card>
+
+      <FaceVerificationCard />
 
       <View style={styles.footer}>
         <Button label="Sign out" variant="secondary" onPress={handleSignOut} loading={isSigningOut} />

@@ -73,6 +73,12 @@ membersRouter.patch('/members/:membershipId', requireSession, async (req, res) =
     if (result.rowCount === 0) {
       throw new HttpError(404, 'Member not found.');
     }
+
+    // Someone who leaves the organisation should not leave their face data
+    // behind. Admins are allowed to delete enrolments (policy face_manage).
+    if (newStatus === 'removed') {
+      await client.query('DELETE FROM face_enrolments WHERE membership_id = $1', [membershipId]);
+    }
   });
 
   res.json({ message: 'Member updated.' });

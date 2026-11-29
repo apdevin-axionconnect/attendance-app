@@ -1,3 +1,4 @@
+import { verifyUncheckedPunches } from '../face/verify-punch.ts';
 import { sendClockOutReminders } from './clock-out-reminder.ts';
 import { rollUpRecentDays } from './rollup.ts';
 
@@ -17,6 +18,7 @@ type Job = {
 const HOURLY_JOBS: Job[] = [
   { name: 'attendance roll-up', run: rollUpRecentDays },
   { name: 'clock-out reminders', run: sendClockOutReminders },
+  { name: 'face checks that were missed', run: verifyUncheckedPunches },
 ];
 
 async function runJobs(): Promise<void> {

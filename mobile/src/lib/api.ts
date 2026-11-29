@@ -327,3 +327,22 @@ export function fetchPendingLeave(): Promise<PendingLeaveRequest[]> {
 export function decideLeave(leaveId: string, status: 'approved' | 'rejected'): Promise<void> {
   return request('PATCH', `/api/leave/${leaveId}`, { status });
 }
+
+// ---------------------------------------------------------------------
+// Face verification (Exercise 9)
+// ---------------------------------------------------------------------
+
+export type FaceEnrolment = {
+  is_enrolled: boolean;
+  /** When the user agreed to face verification, or null if they have not enrolled. */
+  consent_at: string | null;
+};
+
+export function fetchFaceEnrolment(): Promise<FaceEnrolment> {
+  return request('GET', '/api/face');
+}
+
+/** Withdraws consent: the server deletes the user's stored face data. */
+export function deleteFaceEnrolment(): Promise<void> {
+  return request('DELETE', '/api/face');
+}

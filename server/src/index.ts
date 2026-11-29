@@ -8,6 +8,7 @@ import { HttpError } from './http/http-error.ts';
 import { attachLiveUpdates } from './realtime/live-updates.ts';
 import { startScheduler } from './jobs/scheduler.ts';
 import { boardRouter } from './routes/board.ts';
+import { faceRouter } from './routes/face.ts';
 import { leaveRouter } from './routes/leave.ts';
 import { membersRouter } from './routes/members.ts';
 import { organisationsRouter } from './routes/organisations.ts';
@@ -43,6 +44,7 @@ app.use('/api', shiftsRouter);
 app.use('/api', reportsRouter);
 app.use('/api', leaveRouter);
 app.use('/api', pushRouter);
+app.use('/api', faceRouter);
 
 // Every error thrown in a route ends up here. An HttpError carries a message
 // written for the user; anything else is logged and hidden from the phone.

@@ -53,6 +53,7 @@ function AppScreens() {
         <Stack.Screen name="shift/[shiftId]" />
         <Stack.Screen name="reports" />
         <Stack.Screen name="leave-approvals" />
+        <Stack.Screen name="face-enrol" />
       </Stack.Protected>
 
       <Stack.Protected guard={!hasOrganisation}>
