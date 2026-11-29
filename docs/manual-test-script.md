@@ -33,14 +33,17 @@ in Expo Go.
 
 ## 3. Clock in and out (Exercise 4)
 
-- [ ] B: inside the site, tap Clock in and take the selfie. Today shows "Clocked in, Accepted".
-- [ ] B: the only buttons now are Start break and Clock out (you cannot clock in twice).
+- [ ] B: tap (do not slide) the "Slide to clock in" control. Nothing happens. Slide it halfway and let go. It springs back and nothing happens.
+- [ ] B: inside the site, slide it all the way. The camera shows an oval guide. Take the selfie.
+- [ ] B: a tick appears with the time, and the phone gives one short vibration. Tap Done. Today shows "Clocked in, Accepted" on the timeline.
+- [ ] B: the only controls now are Start break and Slide to clock out (you cannot clock in twice).
+- [ ] B: the "This week" card's bar for today grows after a minute of being clocked in.
 - [ ] B: tap the shutter twice quickly on a clock-out. Only one punch appears.
 - [ ] B: walk outside the radius and clock in. It is saved as **Flagged, Outside geofence**.
 
 ## 4. Offline (Exercise 5)
 
-- [ ] B: turn on airplane mode. Clock in. It shows **Waiting to sync** and "1 punch waiting to sync".
+- [ ] B: turn on airplane mode. Clock in. The success screen says "Saved on this phone", not "Accepted". Home shows **Waiting to sync** and "1 punch waiting to sync".
 - [ ] B: close the app fully and reopen it, still in airplane mode. Home opens (no error screen), shows you as clocked in, and the punch is still there.
 - [ ] B: turn airplane mode off. Within a few seconds the punch becomes Accepted or Flagged.
 - [ ] A: the member's timeline shows that punch exactly once.
@@ -50,20 +53,23 @@ in Expo Go.
 ## 5. Live view (Exercise 6)
 
 - [ ] A: open the Live tab. The badge says **Live**.
-- [ ] B: clock in. A's board changes B to **In** within a few seconds, with no refresh.
+- [ ] B: clock in. On A's board the **In** tab's count goes up within a few seconds, with no refresh, and B is listed under it.
+- [ ] A: tap the other tabs (On break, Out, Not arrived). Each lists only that group; an empty group says so.
 - [ ] A: tap "Review now", open the flagged punch from step 3. The selfie, distance and reason show.
-- [ ] A: approve it. B pulls down on Home and sees the punch as Accepted.
+- [ ] A: swipe the punch left. A sheet slides up asking to confirm. Tap "Keep for now". The punch is still there.
+- [ ] A: swipe the punch right to approve it (or tap Approve). B pulls down on Home and sees the punch as Accepted.
 - [ ] A: turn airplane mode on for 30 seconds while B clocks out, then off. The badge returns to Live and the board is correct.
 
 ## 6. Shifts and reports (Exercise 7)
 
 - [ ] A: Manage, Shifts, add a shift covering now, and switch B on.
-- [ ] A: Manage, Reports, "Update figures now". B's line shows today.
+- [ ] A: Manage, Reports, "Update figures now". B's bar and the counts under it include today.
 - [ ] A: Export CSV and open it in a spreadsheet app. Columns line up and names are intact.
 
 ## 7. Leave and notifications (Exercise 8) **(build)**
 
-- [ ] B: Leave tab, request leave for tomorrow. A's phone buzzes "New leave request".
+- [ ] B: Leave tab. On the calendar, tap tomorrow, then the day after. Both light up and yesterday cannot be tapped.
+- [ ] B: request the leave. A's phone buzzes "New leave request".
 - [ ] A: tap the notification. The Leave requests screen opens.
 - [ ] B: close the app fully. A approves the request. B's phone buzzes "Leave approved".
 - [ ] B: tap the notification. The Leave tab opens showing Approved.
@@ -80,6 +86,20 @@ Needs the face service running (see README).
 - [ ] Stop the face service. B clocks out. The punch is saved normally.
 - [ ] A: remove B from the team. (Database check: B has no row left in `face_enrolments`.)
 
+## 9. Look and feel
+
+None of this can be checked by the automated tests; it needs a real phone.
+
+- [ ] Text everywhere is in Plus Jakarta Sans (rounder than the phone's own font), including bold headings on Android.
+- [ ] The floating tab bar sits above the home indicator, the last card on each tab scrolls clear of it, and it hides while the keyboard is open.
+- [ ] Sign-in: the dark band reaches the top edge of the screen and the clock and battery icons on it are readable.
+- [ ] B: on "Join with a code", paste a full code. All eight boxes fill.
+- [ ] A: Team, tap a member, "Remove from organisation". The same sheet asks to confirm. "Keep" goes back.
+- [ ] Switch the phone to dark mode and return to the app. It restarts in the dark look: buttons are light grey with dark text, and nothing is unreadable. Check Home, Leave, Live and Reports.
+- [ ] Switch back to light mode and return. It restarts in the light look.
+- [ ] Leave the app and come back without changing the setting. It does **not** restart.
+- [ ] Turn on "Reduce motion" in the phone's accessibility settings and reopen the app. Cards appear without springing.
+- [ ] With a screen reader on (TalkBack or VoiceOver), "Clock in" is announced as a button and double-tapping it opens the camera.
 ## After the run
 
 - [ ] In `server/`, run `npm run check:security`. Every line says `ok`, including "Zero duplicate punches".

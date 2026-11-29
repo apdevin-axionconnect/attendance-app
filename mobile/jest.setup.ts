@@ -9,6 +9,12 @@
 // The app refuses to start without the API address (see src/lib/env.ts).
 process.env.EXPO_PUBLIC_API_URL = 'http://api.test';
 
+// Vibration needs a phone.
+jest.mock('expo-haptics', () => ({
+  notificationAsync: jest.fn(async () => undefined),
+  NotificationFeedbackType: { Success: 'success', Error: 'error' },
+}));
+
 // Signing in and reading the session need a server. Tests that care about
 // the session set these functions' answers themselves.
 jest.mock('@/lib/auth-client', () => ({

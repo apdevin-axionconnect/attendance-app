@@ -9,7 +9,7 @@ import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { authClient, describeAuthError } from '@/lib/auth-client';
 import { MIN_PASSWORD_LENGTH, validateEmail, validateFullName, validatePassword } from '@/lib/validation';
-import { colors, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, spacing, typography } from '@/theme/tokens';
 
 export default function SignUpScreen() {
   const [fullName, setFullName] = useState('');
@@ -51,8 +51,7 @@ export default function SignUpScreen() {
   }
 
   return (
-    <Screen>
-      <AuthHeader title="Create your account" subtitle="It takes less than a minute." />
+    <Screen banner={<AuthHeader title="Create your account" subtitle="It takes less than a minute." />}>
 
       <View style={styles.form}>
         <ErrorBanner message={formError} />
@@ -118,7 +117,7 @@ const styles = StyleSheet.create({
   },
   link: {
     ...typography.body,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.primary,
   },
 });

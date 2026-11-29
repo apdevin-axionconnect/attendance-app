@@ -62,3 +62,35 @@ export function currentWorkState(today: PunchView[]): WorkState {
 export function countWaiting(queuedPunches: PendingPunch[]): number {
   return queuedPunches.filter((queued) => queued.refusedReason === null).length;
 }
+
+const MS_PER_MINUTE = 60_000;
+
+/**
+ * Minutes worked so far today, breaks left out. If the person is still
+ * clocked in, the time up to `now` counts too.
+ *
+ * It is an estimate for the Home screen only. Pay and reports use the
+ * figure the server works out from the same punches.
+ */
+export function workedMinutesSoFar(today: PunchView[], now: Date): number {
+  const countedPunches = today.filter((punch) => punch.status !== 'rejected' && punch.status !== 'refused');
+  let workedMs = 0;
+  let workingSince: number | null = null;
+
+  for (const punch of countedPunches) {
+    const at = new Date(punch.time).getTime();
+    const startsWork = punch.type === 'in' || punch.type === 'break_end';
+
+    if (startsWork && workingSince === null) {
+      workingSince = at;
+    } else if (!startsWork && workingSince !== null) {
+      workedMs += at - workingSince;
+      workingSince = null;
+    }
+  }
+
+  if (workingSince !== null) {
+    workedMs += now.getTime() - workingSince;
+  }
+  return Math.max(0, Math.round(workedMs / MS_PER_MINUTE));
+}

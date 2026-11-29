@@ -1,21 +1,23 @@
 import { ActivityIndicator, Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, MIN_TOUCH_SIZE, radius, spacing } from '@/theme/tokens';
+import { colors, fonts, MIN_TOUCH_SIZE, radius, spacing } from '@/theme/tokens';
 
 type ButtonProps = {
   label: string;
   onPress: () => void;
-  /** "primary" is the main action on a screen, "secondary" is everything else. */
-  variant?: 'primary' | 'secondary';
+  /**
+   * "primary" is the main action on a screen, "secondary" is everything
+   * else, and "danger" removes or rejects something.
+   */
+  variant?: 'primary' | 'secondary' | 'danger';
   /** Shows a spinner and blocks taps, so a double tap cannot submit twice. */
   loading?: boolean;
   disabled?: boolean;
 };
 
 export function Button({ label, onPress, variant = 'primary', loading = false, disabled = false }: ButtonProps) {
-  const isPrimary = variant === 'primary';
   const isBlocked = loading || disabled;
-  const contentColor = isPrimary ? colors.onPrimary : colors.primary;
+  const look = VARIANT_LOOKS[variant];
 
   return (
     <Pressable
@@ -26,14 +28,15 @@ export function Button({ label, onPress, variant = 'primary', loading = false, d
       accessibilityState={{ disabled: isBlocked, busy: loading }}
       style={({ pressed }) => [
         styles.base,
-        isPrimary ? styles.primary : styles.secondary,
-        pressed && (isPrimary ? styles.primaryPressed : styles.secondaryPressed),
+        look.resting,
+        pressed && look.pressed,
+        pressed && styles.pressedIn,
         isBlocked && styles.blocked,
       ]}>
       {loading ? (
-        <ActivityIndicator color={contentColor} />
+        <ActivityIndicator color={look.content} />
       ) : (
-        <Text style={[styles.label, { color: contentColor }]}>{label}</Text>
+        <Text style={[styles.label, { color: look.content }]}>{label}</Text>
       )}
     </Pressable>
   );
@@ -61,11 +64,27 @@ const styles = StyleSheet.create({
   secondaryPressed: {
     backgroundColor: colors.primarySoft,
   },
+  danger: {
+    backgroundColor: colors.dangerSoft,
+  },
+  dangerPressed: {
+    opacity: 0.8,
+  },
+  // The button dips slightly under the finger.
+  pressedIn: {
+    transform: [{ scale: 0.97 }],
+  },
   blocked: {
     opacity: 0.6,
   },
   label: {
     fontSize: 16,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
   },
 });
+
+const VARIANT_LOOKS = {
+  primary: { resting: styles.primary, pressed: styles.primaryPressed, content: colors.onPrimary },
+  secondary: { resting: styles.secondary, pressed: styles.secondaryPressed, content: colors.primary },
+  danger: { resting: styles.danger, pressed: styles.dangerPressed, content: colors.danger },
+};

@@ -1,8 +1,9 @@
 import { CameraView, useCameraPermissions } from 'expo-camera';
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
-import { useRef, useState } from 'react';
-import { ActivityIndicator, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useEffect, useRef, useState } from 'react';
+import { ActivityIndicator, Animated, Linking, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
 import { LocationProblem } from '@/components/location-problem';
@@ -12,13 +13,15 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { Screen } from '@/components/ui/screen';
 import { ScreenTitle } from '@/components/ui/screen-title';
+import { formatTime } from '@/lib/format';
+import { tapError, tapSuccess } from '@/lib/haptics';
 import { canPunch } from '@/lib/punches/punch-state';
 import { usePunches } from '@/lib/punches/punches-context';
 import { saveCompressedSelfie } from '@/lib/punches/selfie-files';
 import { currentWorkState } from '@/lib/punches/today';
-import { PUNCH_ACTION_LABELS, type PunchType } from '@/lib/punches/types';
+import { PUNCH_ACTION_LABELS, PUNCH_LABELS, type PunchType, type PunchView } from '@/lib/punches/types';
 import { useLiveLocation } from '@/lib/use-live-location';
-import { colors, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, radius, spacing, typography } from '@/theme/tokens';
 
 /** The only punches this screen makes: the two that need a selfie. */
 const SELFIE_PUNCH_TYPES: PunchType[] = ['in', 'out'];
@@ -41,6 +44,8 @@ export default function CaptureScreen() {
   const isCapturingRef = useRef(false);
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Set once the punch is saved, which swaps the camera for the success view.
+  const [savedPunch, setSavedPunch] = useState<{ clientEventId: string; type: PunchType; time: string } | null>(null);
 
   // This screen can be opened by a link from outside the app, so what the
   // address asks for is checked rather than trusted: it must be a clock-in
@@ -63,23 +68,40 @@ export default function CaptureScreen() {
       const clientEventId = Crypto.randomUUID();
       const selfieFileName = await saveCompressedSelfie(photo.uri, clientEventId);
 
+      const deviceTime = new Date().toISOString();
       await recordPunch({
         clientEventId,
         siteId,
         type,
-        deviceTime: new Date().toISOString(),
+        deviceTime,
         latitude: location.latitude,
         longitude: location.longitude,
         accuracyM: location.accuracyM,
         isMock: location.isMocked,
         selfieFileName,
       });
-      router.back();
+      tapSuccess();
+      setSavedPunch({ clientEventId, type, time: deviceTime });
     } catch {
+      tapError();
       setSaveError('Could not take the photo. Please try again.');
       setIsSaving(false);
       isCapturingRef.current = false;
     }
+  }
+
+  if (savedPunch) {
+    return (
+      <Screen>
+        <PunchSaved
+          type={savedPunch.type}
+          time={savedPunch.time}
+          // What the server has said about it so far, if anything.
+          status={today.find((punch) => punch.clientEventId === savedPunch.clientEventId)?.status ?? 'pending'}
+        />
+        <Button label="Done" onPress={() => router.back()} />
+      </Screen>
+    );
   }
 
   // While saving, the punch has just been recorded, which changes the state
@@ -131,6 +153,13 @@ export default function CaptureScreen() {
       {isCameraAllowed && (
         <View style={styles.cameraFrame}>
           <CameraView ref={cameraRef} style={styles.camera} facing="front" />
+          <View style={styles.guide} pointerEvents="none" accessible={false}>
+            <View style={styles.hint}>
+              <Ionicons name="happy-outline" size={18} color={colors.onImage} />
+              <Text style={styles.hintText}>Fit your face in the oval</Text>
+            </View>
+            <View style={styles.oval} />
+          </View>
         </View>
       )}
 
@@ -153,7 +182,46 @@ export default function CaptureScreen() {
   );
 }
 
+/**
+ * What each status means for the person, in plain words. The app only
+ * claims what it knows: a punch that has not reached the server yet is
+ * "saved", not "accepted".
+ */
+const SAVED_MESSAGES: Record<PunchView['status'], string> = {
+  pending: 'Saved on this phone. It is sent to your admin as soon as you are online.',
+  accepted: 'Accepted.',
+  flagged: 'Saved, and sent to your admin to review.',
+  rejected: 'Saved, but your admin did not accept it.',
+  refused: 'Saved on this phone, but it could not be accepted. See Home for the reason.',
+};
+
+/** The confirmation shown after a clock-in or clock-out: a tick that springs in, the time, and where it stands. */
+function PunchSaved({ type, time, status }: { type: PunchType; time: string; status: PunchView['status'] }) {
+  const [scale] = useState(() => new Animated.Value(0.4));
+  // The server can turn a punch down while this screen is still open.
+  const wasTurnedDown = status === 'rejected' || status === 'refused';
+
+  useEffect(() => {
+    const pop = Animated.spring(scale, { toValue: 1, friction: 5, useNativeDriver: true });
+    pop.start();
+    return () => pop.stop();
+  }, [scale]);
+
+  return (
+    <View style={styles.saved} accessible accessibilityRole="alert">
+      <Animated.View style={[styles.tick, wasTurnedDown && styles.tickTurnedDown, { transform: [{ scale }] }]}>
+        <Ionicons name={wasTurnedDown ? 'close' : 'checkmark'} size={56} color={colors.surface} />
+      </Animated.View>
+      <Text style={[typography.title, styles.centred]}>
+        {wasTurnedDown ? `${PUNCH_ACTION_LABELS[type]} not accepted` : `${PUNCH_LABELS[type]} at ${formatTime(time)}`}
+      </Text>
+      <Text style={[typography.bodyMuted, styles.centred]}>{SAVED_MESSAGES[status]}</Text>
+    </View>
+  );
+}
+
 const SHUTTER_SIZE = 76;
+const TICK_SIZE = 112;
 
 const styles = StyleSheet.create({
   cameraFrame: {
@@ -164,6 +232,51 @@ const styles = StyleSheet.create({
   },
   camera: {
     flex: 1,
+  },
+  guide: {
+    ...StyleSheet.absoluteFill,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  hint: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.sm,
+    paddingHorizontal: spacing.md,
+    paddingVertical: spacing.sm,
+    borderRadius: radius.pill,
+    backgroundColor: colors.overlay,
+  },
+  hintText: {
+    fontSize: 14,
+    fontFamily: fonts.semibold,
+    color: colors.onImage,
+  },
+  oval: {
+    width: '62%',
+    aspectRatio: 3 / 4,
+    borderRadius: radius.pill,
+    borderWidth: 3,
+    borderColor: colors.onImage,
+  },
+  saved: {
+    flex: 1,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.md,
+  },
+  tick: {
+    width: TICK_SIZE,
+    height: TICK_SIZE,
+    borderRadius: TICK_SIZE / 2,
+    backgroundColor: colors.success,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: spacing.md,
+  },
+  tickTurnedDown: {
+    backgroundColor: colors.danger,
   },
   centred: {
     textAlign: 'center',

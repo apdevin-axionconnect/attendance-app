@@ -1,6 +1,6 @@
 import { Router } from 'express';
 
-import { requireManager } from '../db/memberships.ts';
+import { requireManager, requireMembership } from '../db/memberships.ts';
 import { withUserContext } from '../db/pool.ts';
 import { HttpError } from '../http/http-error.ts';
 import { reportRefreshLimit } from '../middleware/rate-limit.ts';
@@ -49,6 +49,38 @@ reportsRouter.get('/reports/monthly', requireSession, async (req, res) => {
   });
 
   res.json(rows);
+});
+
+/**
+ * GET /api/attendance/week is the caller's own hours for the current week,
+ * Monday to Sunday in their organisation's timezone: always seven lines,
+ * with 0 minutes for days that have no summary yet.
+ *
+ * Like the report, it reads attendance_days. Today has no line there until
+ * the roll-up job has run, so the phone fills in today from its own punches.
+ */
+reportsRouter.get('/attendance/week', requireSession, async (_req, res) => {
+  const userId: string = res.locals.userId;
+
+  const days = await withUserContext(userId, async (client) => {
+    const me = await requireMembership(client, userId);
+    const result = await client.query(
+      `WITH this_week AS (
+         SELECT date_trunc('week', now() AT TIME ZONE $2)::date AS monday
+       )
+       SELECT to_char(day.work_date, 'YYYY-MM-DD') AS work_date,
+              COALESCE(d.worked_minutes, 0)::int AS worked_minutes
+         FROM this_week
+        CROSS JOIN LATERAL generate_series(this_week.monday, this_week.monday + 6, interval '1 day') AS day(work_date)
+         LEFT JOIN attendance_days d
+                ON d.membership_id = $1 AND d.work_date = day.work_date::date
+        ORDER BY day.work_date`,
+      [me.id, me.timezone],
+    );
+    return result.rows;
+  });
+
+  res.json(days);
 });
 
 /**

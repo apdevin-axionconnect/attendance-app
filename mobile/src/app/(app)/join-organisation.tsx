@@ -3,13 +3,16 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
 import { Button } from '@/components/ui/button';
+import { CodeField } from '@/components/ui/code-field';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { Screen } from '@/components/ui/screen';
-import { TextField } from '@/components/ui/text-field';
 import { joinOrganisation } from '@/lib/api';
 import { useMembership } from '@/lib/membership-context';
 import { validateInviteCode } from '@/lib/validation';
 import { spacing, typography } from '@/theme/tokens';
+
+/** Invite codes are always this long (see invite_code in db/migrations/002_organisation_invites.sql). */
+const INVITE_CODE_LENGTH = 8;
 
 export default function JoinOrganisationScreen() {
   const { reloadMembership } = useMembership();
@@ -54,16 +57,13 @@ export default function JoinOrganisationScreen() {
 
       <View style={styles.form}>
         <ErrorBanner message={formError} />
-        <TextField
+        <CodeField
           label="Invite code"
           value={code}
           onChangeText={setCode}
+          length={INVITE_CODE_LENGTH}
           error={codeError}
-          placeholder="AB12CD34"
-          autoCapitalize="characters"
-          autoCorrect={false}
           autoFocus
-          returnKeyType="done"
           onSubmitEditing={handleJoin}
         />
         <Button label="Join organisation" onPress={handleJoin} loading={isSubmitting} />

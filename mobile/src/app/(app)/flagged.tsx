@@ -3,9 +3,11 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
 import { SelfieImage } from '@/components/selfie-image';
+import { SwipeToDecide } from '@/components/swipe-to-decide';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { LoadState } from '@/components/ui/load-state';
@@ -24,6 +26,8 @@ export default function FlaggedScreen() {
   const { data: punches, error, isLoading, reload } = useAsyncData(fetchFlaggedPunches);
   const [decidingId, setDecidingId] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // A rejection cannot be undone, so it is confirmed first. Approving is not.
+  const [punchToReject, setPunchToReject] = useState<FlaggedPunch | null>(null);
 
   // Another admin may be reviewing at the same time; keep the queue current.
   useLiveUpdates(reload);
@@ -43,65 +47,91 @@ export default function FlaggedScreen() {
   return (
     <Screen>
       <BackButton />
-      <ScreenTitle title="Flagged punches" subtitle="Check the selfie and the reason, then approve or reject." />
+      <ScreenTitle
+        title="Flagged punches"
+        subtitle="Check the selfie and the reason. Swipe right to approve or left to reject, or use the buttons."
+      />
 
       <ErrorBanner message={saveError} />
       <LoadState isLoading={isLoading} error={punches ? null : error} onRetry={reload} />
 
       {punches && punches.length === 0 && (
-        <EmptyState icon="checkmark-circle-outline" title="All clear" message="There are no flagged punches to review." />
+        <EmptyState
+          icon="checkmark-circle-outline"
+          title="All clear"
+          message="There are no flagged punches to review."
+        />
       )}
 
       {punches?.map((punch) => (
-        <Card key={punch.id}>
-          <View style={styles.evidence}>
-            {punch.has_selfie && <SelfieImage punchId={punch.id} />}
-            <View style={styles.details}>
-              <Text style={typography.heading}>{punch.full_name}</Text>
-              <Text style={typography.body}>{PUNCH_LABELS[punch.type]}</Text>
-              <Text style={typography.caption}>
-                {formatDay(punch.punched_at)}, {formatTime(punch.punched_at)} · {punch.site_name}
-              </Text>
-              {punch.distance_m !== null && (
+        <SwipeToDecide
+          key={punch.id}
+          isEnabled={decidingId === null}
+          onApprove={() => handleDecision(punch, 'accepted')}
+          onReject={() => setPunchToReject(punch)}>
+          <Card>
+            <View style={styles.evidence}>
+              {punch.has_selfie && <SelfieImage punchId={punch.id} />}
+              <View style={styles.details}>
+                <Text style={typography.heading}>{punch.full_name}</Text>
+                <Text style={typography.body}>{PUNCH_LABELS[punch.type]}</Text>
                 <Text style={typography.caption}>
-                  {formatDistance(punch.distance_m)} from the centre (allowed {formatDistance(punch.radius_m)})
+                  {formatDay(punch.punched_at)}, {formatTime(punch.punched_at)} · {punch.site_name}
                 </Text>
-              )}
-              <Badge label={capitalise(punch.flag_reason ?? 'flagged')} tone="warning" />
-              {punch.is_offline && (
-                <Text style={typography.caption}>
-                  Made offline. The time above is the phone&apos;s; it reached the server at{' '}
-                  {formatTime(punch.server_time)} on {formatDay(punch.server_time)}.
-                </Text>
-              )}
-              {punch.face_score !== null && (
-                <Text style={typography.caption}>
-                  Face match {Math.round(punch.face_score * 100)}% (compared with their enrolled face)
-                </Text>
-              )}
+                {punch.distance_m !== null && (
+                  <Text style={typography.caption}>
+                    {formatDistance(punch.distance_m)} from the centre (allowed {formatDistance(punch.radius_m)})
+                  </Text>
+                )}
+                <Badge label={capitalise(punch.flag_reason ?? 'flagged')} tone="warning" />
+                {punch.is_offline && (
+                  <Text style={typography.caption}>
+                    Made offline. The time above is the phone&apos;s; it reached the server at{' '}
+                    {formatTime(punch.server_time)} on {formatDay(punch.server_time)}.
+                  </Text>
+                )}
+                {punch.face_score !== null && (
+                  <Text style={typography.caption}>
+                    Face match {Math.round(punch.face_score * 100)}% (compared with their enrolled face)
+                  </Text>
+                )}
+              </View>
             </View>
-          </View>
 
-          <View style={styles.actions}>
-            <View style={styles.action}>
-              <Button
-                label="Reject"
-                variant="secondary"
-                onPress={() => handleDecision(punch, 'rejected')}
-                disabled={decidingId !== null}
-              />
+            <View style={styles.actions}>
+              <View style={styles.action}>
+                <Button
+                  label="Reject"
+                  variant="danger"
+                  onPress={() => setPunchToReject(punch)}
+                  disabled={decidingId !== null}
+                />
+              </View>
+              <View style={styles.action}>
+                <Button
+                  label="Approve"
+                  onPress={() => handleDecision(punch, 'accepted')}
+                  loading={decidingId === punch.id}
+                  disabled={decidingId !== null}
+                />
+              </View>
             </View>
-            <View style={styles.action}>
-              <Button
-                label="Approve"
-                onPress={() => handleDecision(punch, 'accepted')}
-                loading={decidingId === punch.id}
-                disabled={decidingId !== null}
-              />
-            </View>
-          </View>
-        </Card>
+          </Card>
+        </SwipeToDecide>
       ))}
+
+      <ConfirmSheet
+        isOpen={punchToReject !== null}
+        title={`Reject this punch from ${punchToReject?.full_name ?? 'this person'}?`}
+        message="The punch will not count towards their attendance. This cannot be undone."
+        confirmLabel="Reject punch"
+        cancelLabel="Keep for now"
+        onCancel={() => setPunchToReject(null)}
+        onConfirm={() => {
+          if (punchToReject) handleDecision(punchToReject, 'rejected');
+          setPunchToReject(null);
+        }}
+      />
     </Screen>
   );
 }

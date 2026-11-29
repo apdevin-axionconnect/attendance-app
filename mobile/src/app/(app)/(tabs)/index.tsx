@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ClockCard } from '@/components/clock-card';
@@ -8,23 +8,30 @@ import { LocationProblem } from '@/components/location-problem';
 import { PunchList } from '@/components/punch-list';
 import { RoleBadge } from '@/components/role-badge';
 import { SiteStatusCard } from '@/components/site-status-card';
+import { WeekHoursCard } from '@/components/week-hours-card';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { LoadState } from '@/components/ui/load-state';
 import { Screen } from '@/components/ui/screen';
-import { fetchMySites } from '@/lib/api';
+import { fetchMySites, fetchMyWeek } from '@/lib/api';
+import { tapError, tapSuccess } from '@/lib/haptics';
 import { authClient } from '@/lib/auth-client';
+import { toIsoDate } from '@/lib/format';
 import { useCurrentMembership, useMembership } from '@/lib/membership-context';
 import { findNearestSite } from '@/lib/nearest-site';
 import { usePunches } from '@/lib/punches/punches-context';
-import { currentWorkState } from '@/lib/punches/today';
+import { currentWorkState, workedMinutesSoFar } from '@/lib/punches/today';
 import type { PunchType } from '@/lib/punches/types';
 import { canManageOrganisation } from '@/lib/roles';
 import { useAsyncData } from '@/lib/use-async-data';
 import { useLiveLocation } from '@/lib/use-live-location';
+import { useNow } from '@/lib/use-now';
 import { spacing, typography } from '@/theme/tokens';
+
+/** How often the hours on screen are brought up to date. */
+const HOURS_REFRESH_MS = 60_000;
 
 /** Punches that need a selfie. Breaks are quick and do not. */
 const PUNCHES_WITH_SELFIE: PunchType[] = ['in', 'out'];
@@ -41,6 +48,18 @@ export default function HomeScreen() {
     isLoading,
     reload: reloadSites,
   } = useAsyncData(fetchMySites, { cacheKey: sitesCacheKey });
+  // This week's hours. If they cannot be loaded the card is simply left out.
+  const { data: week, reload: reloadWeek } = useAsyncData(fetchMyWeek, {
+    cacheKey: `my-week:${session?.user.id ?? ''}`,
+  });
+  const now = useNow(HOURS_REFRESH_MS);
+  const todayDate = toIsoDate(now);
+
+  // At midnight the date changes: fetch the week again, so yesterday's bar
+  // gets its final figure and a new week starts on Monday.
+  useEffect(() => {
+    reloadWeek();
+  }, [todayDate, reloadWeek]);
   const { location, retry: retryLocation } = useLiveLocation();
   const { today, isLoaded, pendingCount, isSyncing, recordPunch, syncNow, refresh: refreshPunches } = usePunches();
   const [isRefreshing, setIsRefreshing] = useState(false);
@@ -66,7 +85,7 @@ export default function HomeScreen() {
   async function handleRefresh() {
     setIsRefreshing(true);
     try {
-      await Promise.all([reloadMembership(), reloadSites(), refreshPunches()]);
+      await Promise.all([reloadMembership(), reloadSites(), reloadWeek(), refreshPunches()]);
     } catch {
       // Nothing to show: the screen keeps the data it already has.
     }
@@ -99,7 +118,9 @@ export default function HomeScreen() {
         isMock: location.isMocked,
         selfieFileName: null,
       });
+      tapSuccess();
     } catch (failure) {
+      tapError();
       setPunchError(failure instanceof Error ? failure.message : 'Could not save. Please try again.');
     }
     setBusyPunch(null);
@@ -108,7 +129,7 @@ export default function HomeScreen() {
   return (
     <Screen hasTabBar isRefreshing={isRefreshing} onRefresh={handleRefresh}>
       <View style={styles.header}>
-        <Text style={typography.bodyMuted}>Hello,</Text>
+        <Text style={typography.bodyMuted}>{greetingFor(now)}</Text>
         <Text style={typography.title} accessibilityRole="header">
           {firstName}
         </Text>
@@ -177,8 +198,18 @@ export default function HomeScreen() {
           <PunchList punches={today} />
         </Card>
       )}
+
+      {week && <WeekHoursCard days={week} todayDate={todayDate} todayMinutes={workedMinutesSoFar(today, now)} />}
     </Screen>
   );
+}
+
+/** "Good morning", "Good afternoon" or "Good evening", by the phone's clock. */
+function greetingFor(now: Date): string {
+  const hour = now.getHours();
+  if (hour < 12) return 'Good morning,';
+  if (hour < 18) return 'Good afternoon,';
+  return 'Good evening,';
 }
 
 const styles = StyleSheet.create({

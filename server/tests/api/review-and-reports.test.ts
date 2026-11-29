@@ -251,6 +251,18 @@ describeWithDatabase('reviewing punches, shifts and reports', () => {
     expect(forOutsider.body).toHaveLength(1);
   });
 
+  test('anyone can read their own week: seven days in a row, starting on a Monday', async () => {
+    const response = await as(staff).get('/api/attendance/week');
+    const signedOut = await as(null).get('/api/attendance/week');
+
+    expect(response.status).toBe(200);
+    expect(response.body).toHaveLength(7);
+    expect(new Date(`${response.body[0].work_date}T00:00:00Z`).getUTCDay()).toBe(1);
+    expect(new Date(`${response.body[6].work_date}T00:00:00Z`).getUTCDay()).toBe(0);
+    expect(response.body[0].worked_minutes).toBeGreaterThanOrEqual(0);
+    expect(signedOut.status).toBe(401);
+  });
+
   test('a badly written month is rejected', async () => {
     const response = await as(admin).get('/api/reports/monthly?month=November');
 

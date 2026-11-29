@@ -6,7 +6,7 @@
     "orientation": "portrait",
     "icon": "./assets/images/icon.png",
     "scheme": "attendance",
-    "userInterfaceStyle": "light",
+    "userInterfaceStyle": "automatic",
     "ios": {
       "icon": "./assets/expo.icon",
       "bundleIdentifier": "com.attendance.app"
@@ -30,7 +30,7 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#4338CA",
+          "backgroundColor": "#1F2937",
           "image": "./assets/images/splash-icon.png",
           "imageWidth": 76
         }
@@ -51,7 +51,6 @@
       ],
       "expo-sqlite",
       "expo-sharing",
-      "@react-native-community/datetimepicker",
       "expo-notifications"
     ],
     "experiments": {

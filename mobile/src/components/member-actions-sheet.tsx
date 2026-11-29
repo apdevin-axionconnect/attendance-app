@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, Alert, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
+import { sheetStyles } from '@/components/ui/confirm-sheet';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { type Member, updateMember } from '@/lib/api';
 import { MEMBER_ROLES, type MemberRole, type MemberStatus, ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/lib/roles';
-import { colors, MIN_TOUCH_SIZE, radius, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, MIN_TOUCH_SIZE, spacing, typography } from '@/theme/tokens';
 
 type MemberActionsSheetProps = {
   /** The member being managed, or null when the sheet is closed. */
@@ -23,9 +24,12 @@ type MemberActionsSheetProps = {
 export function MemberActionsSheet({ member, onClose, onChanged }: MemberActionsSheetProps) {
   const [isSaving, setIsSaving] = useState(false);
   const [saveError, setSaveError] = useState<string | null>(null);
+  // Removing someone is confirmed on a second step of this same sheet.
+  const [isConfirmingRemoval, setIsConfirmingRemoval] = useState(false);
 
   function handleClose() {
     setSaveError(null);
+    setIsConfirmingRemoval(false);
     onClose();
   }
 
@@ -35,34 +39,40 @@ export function MemberActionsSheet({ member, onClose, onChanged }: MemberActions
     try {
       await updateMember(memberId, change);
       onChanged();
-      onClose();
+      handleClose();
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not save the change.');
     }
     setIsSaving(false);
   }
 
-  function confirmRemoval(memberToRemove: Member) {
-    Alert.alert(
-      `Remove ${memberToRemove.full_name}?`,
-      'They will lose access to this organisation. You can restore them later.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        {
-          text: 'Remove',
-          style: 'destructive',
-          onPress: () => saveChange(memberToRemove.id, { status: 'removed' }),
-        },
-      ],
-    );
-  }
-
   return (
     <Modal visible={member !== null} transparent animationType="slide" onRequestClose={handleClose}>
-      <Pressable style={styles.backdrop} onPress={handleClose} accessibilityLabel="Close" />
+      <Pressable style={sheetStyles.backdrop} onPress={handleClose} accessibilityLabel="Close" />
 
-      {member && (
-        <View style={styles.sheet}>
+      {member && isConfirmingRemoval && (
+        <View style={sheetStyles.sheet}>
+          <View style={sheetStyles.handle} />
+          <Text style={typography.heading} accessibilityRole="header">
+            Remove {member.full_name}?
+          </Text>
+          <Text style={typography.bodyMuted}>
+            They will lose access to this organisation. You can restore them later.
+          </Text>
+          <ErrorBanner message={saveError} />
+          <Button
+            label="Remove from organisation"
+            variant="danger"
+            onPress={() => saveChange(member.id, { status: 'removed' })}
+            loading={isSaving}
+          />
+          <Button label="Keep" variant="secondary" onPress={() => setIsConfirmingRemoval(false)} disabled={isSaving} />
+        </View>
+      )}
+
+      {member && !isConfirmingRemoval && (
+        <View style={sheetStyles.sheet}>
+          <View style={sheetStyles.handle} />
           <View style={styles.titleRow}>
             <Text style={[typography.heading, styles.title]}>{member.full_name}</Text>
             {isSaving && <ActivityIndicator color={colors.primary} />}
@@ -95,7 +105,7 @@ export function MemberActionsSheet({ member, onClose, onChanged }: MemberActions
               </View>
 
               <Pressable
-                onPress={() => confirmRemoval(member)}
+                onPress={() => setIsConfirmingRemoval(true)}
                 disabled={isSaving}
                 accessibilityRole="button"
                 style={styles.removeButton}>
@@ -143,20 +153,6 @@ function RoleOption({ role, isSelected, disabled, onPress }: RoleOptionProps) {
 }
 
 const styles = StyleSheet.create({
-  backdrop: {
-    flex: 1,
-    backgroundColor: colors.overlay,
-  },
-  sheet: {
-    gap: spacing.md,
-    padding: spacing.lg,
-    paddingBottom: spacing.xl,
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.lg,
-    borderTopRightRadius: radius.lg,
-    // Pulls the sheet up over the dimmed backdrop so the rounded corners show.
-    marginTop: -radius.lg,
-  },
   titleRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -182,7 +178,7 @@ const styles = StyleSheet.create({
   },
   removeLabel: {
     ...typography.body,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.danger,
   },
 });

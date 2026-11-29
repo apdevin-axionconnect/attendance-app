@@ -9,7 +9,8 @@ import { usePunches } from '@/lib/punches/punches-context';
 import type { PunchView } from '@/lib/punches/types';
 import { type LiveLocation, useLiveLocation } from '@/lib/use-live-location';
 
-jest.mock('@/lib/api', () => ({ fetchMySites: jest.fn() }));
+jest.mock('@/lib/api', () => ({ fetchMySites: jest.fn(), fetchMyWeek: jest.fn() }));
+jest.mock('@/lib/haptics', () => ({ tapSuccess: jest.fn(), tapError: jest.fn() }));
 jest.mock('@/lib/membership-context', () => ({ useCurrentMembership: jest.fn(), useMembership: jest.fn() }));
 jest.mock('@/lib/punches/punches-context', () => ({ usePunches: jest.fn() }));
 jest.mock('@/lib/use-live-location', () => ({ useLiveLocation: jest.fn() }));
@@ -27,6 +28,11 @@ const CLOCK_IN: PunchView = {
   flagReason: null,
   syncError: null,
 };
+
+/** A slide control cannot be tapped. Tests confirm it the way a screen reader does. */
+function confirmSlide(control: Parameters<typeof fireEvent.press>[0]) {
+  return fireEvent(control, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+}
 
 const mockRecordPunch = jest.fn();
 const mockSyncNow = jest.fn();
@@ -130,7 +136,7 @@ describe('clocking from Home', () => {
   test('Clock in opens the selfie screen for the nearest site, and saves nothing yet', async () => {
     await renderHome();
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Clock in' }));
+    await confirmSlide(screen.getByRole('button', { name: 'Clock in' }));
 
     expect(router.push).toHaveBeenCalledWith({ pathname: '/capture', params: { type: 'in', siteId: 'shop' } });
     expect(mockRecordPunch).not.toHaveBeenCalled();
@@ -140,8 +146,8 @@ describe('clocking from Home', () => {
     await renderHome();
     const clockIn = screen.getByRole('button', { name: 'Clock in' });
 
-    await fireEvent.press(clockIn);
-    await fireEvent.press(clockIn);
+    await confirmSlide(clockIn);
+    await confirmSlide(clockIn);
 
     expect(router.push).toHaveBeenCalledTimes(1);
   });

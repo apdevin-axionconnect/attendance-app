@@ -1,10 +1,11 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { Alert, Text } from 'react-native';
+import { Text } from 'react-native';
 
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { deleteFaceEnrolment, fetchFaceEnrolment } from '@/lib/api';
 import { formatDay } from '@/lib/format';
@@ -19,6 +20,7 @@ export function FaceVerificationCard() {
   const { data: enrolment, reload } = useAsyncData(fetchFaceEnrolment);
   const [isDeleting, setIsDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
+  const [isConfirmingDelete, setIsConfirmingDelete] = useState(false);
 
   // Coming back from the enrolment screen shows the new status.
   useFocusEffect(
@@ -39,12 +41,19 @@ export function FaceVerificationCard() {
     setIsDeleting(false);
   }
 
-  function confirmDelete() {
-    Alert.alert('Delete your face data?', 'Your clock-in selfies will no longer be compared with it.', [
-      { text: 'Cancel', style: 'cancel' },
-      { text: 'Delete', style: 'destructive', onPress: deleteFaceData },
-    ]);
-  }
+  const confirmSheet = (
+    <ConfirmSheet
+      isOpen={isConfirmingDelete}
+      title="Delete your face data?"
+      message="Your clock-in selfies will no longer be compared with it."
+      confirmLabel="Delete face data"
+      onCancel={() => setIsConfirmingDelete(false)}
+      onConfirm={() => {
+        setIsConfirmingDelete(false);
+        deleteFaceData();
+      }}
+    />
+  );
 
   // Nothing is shown until the status is known, to avoid a flicker.
   if (!enrolment) {
@@ -62,7 +71,13 @@ export function FaceVerificationCard() {
           {enrolment.consent_at && (
             <Text style={typography.caption}>You agreed on {formatDay(enrolment.consent_at)}.</Text>
           )}
-          <Button label="Delete my face data" variant="secondary" onPress={confirmDelete} loading={isDeleting} />
+          <Button
+            label="Delete my face data"
+            variant="secondary"
+            onPress={() => setIsConfirmingDelete(true)}
+            loading={isDeleting}
+          />
+          {confirmSheet}
         </>
       ) : (
         <>

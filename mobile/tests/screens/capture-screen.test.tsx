@@ -3,6 +3,7 @@ import { useCameraPermissions } from 'expo-camera';
 import { router, useLocalSearchParams } from 'expo-router';
 
 import CaptureScreen from '@/app/(app)/capture';
+import { tapError, tapSuccess } from '@/lib/haptics';
 import { usePunches } from '@/lib/punches/punches-context';
 import { saveCompressedSelfie } from '@/lib/punches/selfie-files';
 import type { PunchView } from '@/lib/punches/types';
@@ -25,6 +26,7 @@ jest.mock('expo-crypto', () => ({ randomUUID: () => 'new-event-id' }));
 jest.mock('@/lib/punches/punches-context', () => ({ usePunches: jest.fn() }));
 jest.mock('@/lib/punches/selfie-files', () => ({ saveCompressedSelfie: jest.fn() }));
 jest.mock('@/lib/use-live-location', () => ({ useLiveLocation: jest.fn() }));
+jest.mock('@/lib/haptics', () => ({ tapSuccess: jest.fn(), tapError: jest.fn() }));
 
 const CLOCK_IN: PunchView = {
   clientEventId: 'event-1',
@@ -116,12 +118,14 @@ describe('what the screen will and will not do', () => {
 });
 
 describe('taking the selfie', () => {
-  test('the photo is compressed, the punch recorded with it, and the screen closes', async () => {
+  test('the photo is compressed, the punch recorded with it, and Done closes the success screen', async () => {
     await renderCapture({ params: { type: 'in', siteId: 'shop' } });
 
     await fireEvent.press(screen.getByRole('button', { name: 'Take selfie and clock in' }));
+    await fireEvent.press(await screen.findByRole('button', { name: 'Done' }));
 
-    await waitFor(() => expect(router.back).toHaveBeenCalledTimes(1));
+    expect(router.back).toHaveBeenCalledTimes(1);
+    expect(tapSuccess).toHaveBeenCalledTimes(1);
     expect(saveCompressedSelfie).toHaveBeenCalledWith('file:///camera/photo.jpg', 'new-event-id');
     expect(mockRecordPunch).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -141,8 +145,17 @@ describe('taking the selfie', () => {
     await fireEvent.press(shutter);
     await fireEvent.press(shutter);
 
-    await waitFor(() => expect(router.back).toHaveBeenCalled());
+    expect(await screen.findByRole('button', { name: 'Done' })).toBeOnTheScreen();
     expect(mockRecordPunch).toHaveBeenCalledTimes(1);
+  });
+
+  test('the success screen only claims what is known: a punch not yet sent is saved, not accepted', async () => {
+    await renderCapture({ params: { type: 'in', siteId: 'shop' } });
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Take selfie and clock in' }));
+
+    expect(await screen.findByText('Saved on this phone', { exact: false })).toBeOnTheScreen();
+    expect(screen.queryByText('Accepted.')).toBeNull();
   });
 
   test('if the photo cannot be saved, the person can try again and nothing is recorded', async () => {
@@ -153,6 +166,7 @@ describe('taking the selfie', () => {
 
     await waitFor(() => expect(screen.getByRole('alert')).toHaveTextContent('Could not take the photo. Please try again.'));
     expect(mockRecordPunch).not.toHaveBeenCalled();
+    expect(tapError).toHaveBeenCalledTimes(1);
     expect(router.back).not.toHaveBeenCalled();
     expect(screen.getByRole('button', { name: 'Take selfie and clock in' })).toBeEnabled();
   });

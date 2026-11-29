@@ -9,6 +9,11 @@ import { SiteStatusCard } from './site-status-card';
 
 const MAIN_SHOP = { id: 'shop', name: 'Main shop', latitude: 12.9716, longitude: 77.5946, radius_m: 100 };
 
+/** A slide control cannot be tapped. Tests confirm it the way a screen reader does. */
+function confirmSlide(control: Parameters<typeof fireEvent.press>[0]) {
+  return fireEvent(control, 'accessibilityAction', { nativeEvent: { actionName: 'activate' } });
+}
+
 describe('ClockCard', () => {
   function renderCard(overrides: Partial<React.ComponentProps<typeof ClockCard>> = {}) {
     const onPunch = jest.fn();
@@ -24,7 +29,7 @@ describe('ClockCard', () => {
     const { rendered, onPunch } = renderCard({ workState: 'out' });
     await rendered;
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Clock in' }));
+    await confirmSlide(screen.getByRole('button', { name: 'Clock in' }));
 
     expect(screen.getByText('Clocked out')).toBeOnTheScreen();
     expect(screen.queryByRole('button', { name: 'Clock out' })).toBeNull();
@@ -50,7 +55,7 @@ describe('ClockCard', () => {
     const { rendered, onPunch } = renderCard({ canPunch: false });
     await rendered;
 
-    await fireEvent.press(screen.getByRole('button', { name: 'Clock in' }));
+    await confirmSlide(screen.getByRole('button', { name: 'Clock in' }));
 
     expect(screen.getByRole('button', { name: 'Clock in' })).toBeDisabled();
     expect(onPunch).not.toHaveBeenCalled();

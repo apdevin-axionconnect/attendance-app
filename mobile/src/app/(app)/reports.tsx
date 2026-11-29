@@ -13,7 +13,7 @@ import { fetchMonthlyReport, type MonthlyReportRow, refreshMonthlyReport } from 
 import { shareMonthlyReport } from '@/lib/export-report';
 import { addMonths, formatMinutes, formatMonth, toMonthKey } from '@/lib/format';
 import { useAsyncData } from '@/lib/use-async-data';
-import { colors, MIN_TOUCH_SIZE, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, MIN_TOUCH_SIZE, radius, raised, spacing, typography } from '@/theme/tokens';
 
 /**
  * Admin and manager screen: the monthly attendance report (Exercise 7).
@@ -76,6 +76,21 @@ export default function ReportsScreen() {
 
       {rows && !error && (
         <>
+          <View style={styles.totals}>
+            <TotalTile label="Late days" value={sumOf(rows, 'late_days')} />
+            <TotalTile label="Absent days" value={sumOf(rows, 'absent_days')} />
+            <TotalTile label="Leave days" value={sumOf(rows, 'leave_days')} />
+          </View>
+
+          <View style={styles.legend} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+            {DAY_KINDS.map((kind) => (
+              <View key={kind.field} style={styles.legendItem}>
+                <View style={[styles.legendDot, { backgroundColor: kind.color }]} />
+                <Text style={typography.caption}>{kind.label}</Text>
+              </View>
+            ))}
+          </View>
+
           {rows.map((row) => (
             <ReportCard key={row.membership_id} row={row} />
           ))}
@@ -98,17 +113,41 @@ export default function ReportsScreen() {
   );
 }
 
+/** The five kinds of day, in the order they are drawn along each bar. */
+const DAY_KINDS = [
+  { field: 'present_days', label: 'Present', color: colors.success },
+  { field: 'late_days', label: 'Late', color: colors.warning },
+  { field: 'half_days', label: 'Half', color: colors.placeholder },
+  { field: 'absent_days', label: 'Absent', color: colors.danger },
+  { field: 'leave_days', label: 'Leave', color: colors.primary },
+] as const;
+
+type DayCountField = (typeof DAY_KINDS)[number]['field'];
+
+function sumOf(rows: MonthlyReportRow[], field: DayCountField): number {
+  return rows.reduce((sum, row) => sum + row[field], 0);
+}
+
+/**
+ * One person's month as a single bar, split by kind of day, so a problem
+ * (a lot of amber or red) stands out without reading any numbers. The
+ * exact counts are written underneath.
+ */
 function ReportCard({ row }: { row: MonthlyReportRow }) {
+  const countedKinds = DAY_KINDS.filter((kind) => row[kind.field] > 0);
+  const summary = countedKinds.map((kind) => `${row[kind.field]} ${kind.label.toLowerCase()}`).join(' · ');
+
   return (
     <Card>
       <Text style={typography.heading}>{row.full_name}</Text>
-      <View style={styles.figures}>
-        <Figure label="Present" value={row.present_days} />
-        <Figure label="Late" value={row.late_days} />
-        <Figure label="Half" value={row.half_days} />
-        <Figure label="Absent" value={row.absent_days} />
-        <Figure label="Leave" value={row.leave_days} />
+
+      <View style={styles.bar} accessible accessibilityLabel={summary || 'No days recorded'}>
+        {countedKinds.map((kind) => (
+          <View key={kind.field} style={{ flex: row[kind.field], backgroundColor: kind.color }} />
+        ))}
       </View>
+
+      <Text style={typography.body}>{summary || 'No days recorded yet'}</Text>
       <Text style={typography.caption}>
         {formatMinutes(row.worked_minutes)} worked · {formatMinutes(row.overtime_minutes)} overtime
       </Text>
@@ -116,10 +155,10 @@ function ReportCard({ row }: { row: MonthlyReportRow }) {
   );
 }
 
-function Figure({ label, value }: { label: string; value: number }) {
+function TotalTile({ label, value }: { label: string; value: number }) {
   return (
-    <View style={styles.figure} accessibilityLabel={`${label} ${value} days`}>
-      <Text style={styles.figureValue}>{value}</Text>
+    <View style={styles.tile} accessible accessibilityLabel={`${value} ${label}`}>
+      <Text style={styles.tileValue}>{value}</Text>
       <Text style={typography.caption}>{label}</Text>
     </View>
   );
@@ -158,17 +197,43 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  figures: {
+  totals: {
     flexDirection: 'row',
+    gap: spacing.sm,
   },
-  figure: {
+  tile: {
     flex: 1,
+    gap: spacing.xs,
+    padding: spacing.md,
+    borderRadius: radius.lg,
+    backgroundColor: colors.surface,
+    ...raised,
+  },
+  tileValue: {
+    fontSize: 24,
+    fontFamily: fonts.bold,
+    color: colors.text,
+  },
+  legend: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    gap: spacing.md,
+  },
+  legendItem: {
+    flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.xs,
   },
-  figureValue: {
-    fontSize: 20,
-    fontWeight: '700',
-    color: colors.text,
+  legendDot: {
+    width: 10,
+    height: 10,
+    borderRadius: radius.pill,
+  },
+  bar: {
+    flexDirection: 'row',
+    height: 12,
+    borderRadius: radius.pill,
+    overflow: 'hidden',
+    backgroundColor: colors.surfaceMuted,
   },
 });

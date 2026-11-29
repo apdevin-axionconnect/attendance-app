@@ -1,15 +1,44 @@
-import type { ReactNode } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { type ReactNode, useEffect, useState } from 'react';
+import { AccessibilityInfo, Animated, StyleSheet } from 'react-native';
 
-import { colors, radius, spacing } from '@/theme/tokens';
+import { colors, radius, raised, spacing } from '@/theme/tokens';
 
 type CardProps = {
   children: ReactNode;
 };
 
-/** White rounded panel that groups related content. */
+/** How far below its resting place a card starts, in points. */
+const RISE_DISTANCE = 16;
+
+// Asked once when the app starts. People who have set their phone to
+// "reduce motion" get cards that simply appear.
+let prefersReducedMotion = false;
+AccessibilityInfo.isReduceMotionEnabled()
+  .then((isEnabled) => {
+    prefersReducedMotion = isEnabled;
+  })
+  .catch(() => {});
+
+/**
+ * Raised rounded panel that groups related content. It springs up into
+ * place when it first appears.
+ */
 export function Card({ children }: CardProps) {
-  return <View style={styles.card}>{children}</View>;
+  const [progress] = useState(() => new Animated.Value(prefersReducedMotion ? 1 : 0));
+
+  useEffect(() => {
+    const entrance = Animated.spring(progress, { toValue: 1, friction: 7, useNativeDriver: true });
+    entrance.start();
+    return () => entrance.stop();
+  }, [progress]);
+
+  const rise = progress.interpolate({ inputRange: [0, 1], outputRange: [RISE_DISTANCE, 0] });
+
+  return (
+    <Animated.View style={[styles.card, { opacity: progress, transform: [{ translateY: rise }] }]}>
+      {children}
+    </Animated.View>
+  );
 }
 
 const styles = StyleSheet.create({
@@ -18,7 +47,6 @@ const styles = StyleSheet.create({
     padding: spacing.md,
     backgroundColor: colors.surface,
     borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.border,
+    ...raised,
   },
 });

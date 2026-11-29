@@ -1,11 +1,12 @@
 import { useState } from 'react';
-import { Alert, StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { FaceVerificationCard } from '@/components/face-verification-card';
 import { RoleBadge } from '@/components/role-badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { LoadState } from '@/components/ui/load-state';
 import { Screen } from '@/components/ui/screen';
 import { fetchMyProfile } from '@/lib/api';
@@ -22,6 +23,7 @@ export default function ProfileScreen() {
   const { data: profile, error, isLoading, reload } = useAsyncData(fetchMyProfile);
   const { pendingCount, syncNow } = usePunches();
   const [isSigningOut, setIsSigningOut] = useState(false);
+  const [isConfirmingSignOut, setIsConfirmingSignOut] = useState(false);
 
   async function signOutNow() {
     setIsSigningOut(true);
@@ -42,14 +44,7 @@ export default function ProfileScreen() {
     setIsSigningOut(true);
     await syncNow();
     setIsSigningOut(false);
-    Alert.alert(
-      'Some punches are not uploaded yet',
-      'If any are still waiting, they stay on this phone and are sent the next time you sign in here.',
-      [
-        { text: 'Stay signed in', style: 'cancel' },
-        { text: 'Sign out', style: 'destructive', onPress: signOutNow },
-      ],
-    );
+    setIsConfirmingSignOut(true);
   }
 
   return (
@@ -83,6 +78,19 @@ export default function ProfileScreen() {
       <View style={styles.footer}>
         <Button label="Sign out" variant="secondary" onPress={handleSignOut} loading={isSigningOut} />
       </View>
+
+      <ConfirmSheet
+        isOpen={isConfirmingSignOut}
+        title="Some punches are not uploaded yet"
+        message="If any are still waiting, they stay on this phone and are sent the next time you sign in here."
+        confirmLabel="Sign out"
+        cancelLabel="Stay signed in"
+        onCancel={() => setIsConfirmingSignOut(false)}
+        onConfirm={() => {
+          setIsConfirmingSignOut(false);
+          signOutNow();
+        }}
+      />
     </Screen>
   );
 }

@@ -6,6 +6,8 @@ import { Avatar } from '@/components/avatar';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ChipGroup } from '@/components/ui/chip-group';
+import { EmptyState } from '@/components/ui/empty-state';
 import { ListRow } from '@/components/ui/list-row';
 import { LoadState } from '@/components/ui/load-state';
 import { Screen } from '@/components/ui/screen';
@@ -14,7 +16,7 @@ import { type BoardEntry, type BoardState, fetchBoard, fetchFlaggedPunches } fro
 import { formatTime } from '@/lib/format';
 import { useAsyncData } from '@/lib/use-async-data';
 import { useLiveUpdates } from '@/lib/use-live-updates';
-import { colors, spacing, typography } from '@/theme/tokens';
+import { spacing, typography } from '@/theme/tokens';
 
 const STATE_BADGES: Record<BoardState, { label: string; tone: BadgeTone }> = {
   in: { label: 'In', tone: 'success' },
@@ -23,8 +25,8 @@ const STATE_BADGES: Record<BoardState, { label: string; tone: BadgeTone }> = {
   not_arrived: { label: 'Not arrived', tone: 'neutral' },
 };
 
-/** The order the summary counts are shown in. */
-const SUMMARY_ORDER: BoardState[] = ['in', 'on_break', 'out', 'not_arrived'];
+/** The order the filter tabs are shown in. */
+const FILTER_ORDER: BoardState[] = ['in', 'on_break', 'out', 'not_arrived'];
 
 /**
  * Admin and manager tab: who is in right now (Exercise 6).
@@ -37,6 +39,8 @@ export default function LiveScreen() {
   const board = useAsyncData(fetchBoard);
   const flagged = useAsyncData(fetchFlaggedPunches);
   const [isRefreshing, setIsRefreshing] = useState(false);
+  // Which group is listed. Each tab also shows its count, so the totals stay visible.
+  const [shownState, setShownState] = useState<BoardState>('in');
 
   const reloadBoard = board.reload;
   const reloadFlagged = flagged.reload;
@@ -53,6 +57,7 @@ export default function LiveScreen() {
 
   const flaggedCount = flagged.data?.length ?? 0;
   const entries = board.data;
+  const shownEntries = entries?.filter((entry) => entry.state === shownState) ?? [];
 
   return (
     <Screen hasTabBar isRefreshing={isRefreshing} onRefresh={handleRefresh}>
@@ -74,26 +79,42 @@ export default function LiveScreen() {
 
       {entries && (
         <>
-          <View style={styles.summary}>
-            {SUMMARY_ORDER.map((state) => (
-              <SummaryTile key={state} label={STATE_BADGES[state].label} count={countInState(entries, state)} />
-            ))}
-          </View>
+          <ChipGroup
+            options={FILTER_ORDER.map((state) => ({
+              value: state,
+              label: `${STATE_BADGES[state].label} ${countInState(entries, state)}`,
+            }))}
+            selected={shownState}
+            onSelect={setShownState}
+          />
 
-          <Card>
-            {entries.map((entry) => (
-              <ListRow
-                key={entry.membership_id}
-                title={entry.full_name}
-                subtitle={entry.since ? `Since ${formatTime(entry.since)}` : undefined}
-                leading={<Avatar fullName={entry.full_name} />}
-                trailing={<Badge label={STATE_BADGES[entry.state].label} tone={STATE_BADGES[entry.state].tone} />}
-                onPress={() =>
-                  router.push({ pathname: '/member-day/[membershipId]', params: { membershipId: entry.membership_id } })
-                }
-              />
-            ))}
-          </Card>
+          {shownEntries.length === 0 && (
+            <EmptyState
+              icon="people-outline"
+              title={`Nobody is ${STATE_BADGES[shownState].label.toLowerCase()}`}
+              message="Pick another group above to see where everyone is."
+            />
+          )}
+
+          {shownEntries.length > 0 && (
+            <Card>
+              {shownEntries.map((entry) => (
+                <ListRow
+                  key={entry.membership_id}
+                  title={entry.full_name}
+                  subtitle={entry.since ? `Since ${formatTime(entry.since)}` : undefined}
+                  leading={<Avatar fullName={entry.full_name} />}
+                  trailing={<Badge label={STATE_BADGES[entry.state].label} tone={STATE_BADGES[entry.state].tone} />}
+                  onPress={() =>
+                    router.push({
+                      pathname: '/member-day/[membershipId]',
+                      params: { membershipId: entry.membership_id },
+                    })
+                  }
+                />
+              ))}
+            </Card>
+          )}
         </>
       )}
     </Screen>
@@ -104,39 +125,11 @@ function countInState(entries: BoardEntry[], state: BoardState): number {
   return entries.filter((entry) => entry.state === state).length;
 }
 
-function SummaryTile({ label, count }: { label: string; count: number }) {
-  return (
-    <View style={styles.tile} accessibilityLabel={`${count} ${label}`}>
-      <Text style={styles.tileCount}>{count}</Text>
-      <Text style={typography.caption}>{label}</Text>
-    </View>
-  );
-}
-
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'space-between',
     marginTop: spacing.lg,
-  },
-  summary: {
-    flexDirection: 'row',
-    gap: spacing.sm,
-  },
-  tile: {
-    flex: 1,
-    alignItems: 'center',
-    gap: spacing.xs,
-    paddingVertical: spacing.md,
-    borderRadius: spacing.md,
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.surface,
-  },
-  tileCount: {
-    fontSize: 24,
-    fontWeight: '700',
-    color: colors.text,
   },
 });

@@ -9,7 +9,7 @@ import { Screen } from '@/components/ui/screen';
 import { TextField } from '@/components/ui/text-field';
 import { authClient, describeAuthError } from '@/lib/auth-client';
 import { validateEmail } from '@/lib/validation';
-import { colors, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, spacing, typography } from '@/theme/tokens';
 
 export default function SignInScreen() {
   const [email, setEmail] = useState('');
@@ -41,8 +41,7 @@ export default function SignInScreen() {
   }
 
   return (
-    <Screen>
-      <AuthHeader title="Welcome back" subtitle="Sign in to clock in and see your attendance." />
+    <Screen banner={<AuthHeader title="Welcome back" subtitle="Sign in to clock in and see your attendance." />}>
 
       <View style={styles.form}>
         <ErrorBanner message={formError} />
@@ -97,7 +96,7 @@ const styles = StyleSheet.create({
   },
   link: {
     ...typography.body,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.primary,
   },
 });

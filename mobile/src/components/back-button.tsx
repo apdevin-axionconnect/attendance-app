@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { Pressable, StyleSheet, Text } from 'react-native';
 
-import { colors, MIN_TOUCH_SIZE, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, MIN_TOUCH_SIZE, spacing, typography } from '@/theme/tokens';
 
 /** "Back" link for the top of screens that are opened from another screen. */
 export function BackButton() {
@@ -29,7 +29,7 @@ const styles = StyleSheet.create({
   },
   label: {
     ...typography.body,
-    fontWeight: '600',
+    fontFamily: fonts.semibold,
     color: colors.primary,
   },
 });

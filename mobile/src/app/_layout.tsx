@@ -1,3 +1,4 @@
+import { PlusJakartaSans_400Regular, PlusJakartaSans_600SemiBold, PlusJakartaSans_700Bold, useFonts } from '@expo-google-fonts/plus-jakarta-sans';
 import { type ErrorBoundaryProps, Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
 import { StatusBar } from 'expo-status-bar';
@@ -7,6 +8,8 @@ import { Button } from '@/components/ui/button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Screen } from '@/components/ui/screen';
 import { authClient } from '@/lib/auth-client';
+import { useFollowPhoneLook } from '@/theme/follow-phone';
+import { screenOptions } from '@/theme/tokens';
 
 // Keep the splash screen up until we know whether the user is signed in,
 // so the sign-in screen never flashes for someone who already is.
@@ -40,23 +43,32 @@ export function ErrorBoundary({ retry }: ErrorBoundaryProps) {
 export default function RootLayout() {
   const { data: session, isPending } = authClient.useSession();
   const isSignedIn = Boolean(session);
+  // The names here are the ones text styles ask for (see fonts in theme/tokens.ts).
+  const [areFontsLoaded, fontError] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+  });
+  useFollowPhoneLook();
 
   // Hidden once we know either way. A session saved on the phone is known at
   // once, even while the check with the server is still running, so someone
   // on a dead connection is not left staring at the splash screen.
   const isSessionKnown = !isPending || isSignedIn;
+  // If the font cannot be loaded the app still opens, in the phone's own font.
+  const isFontSettled = areFontsLoaded || fontError !== null;
   useEffect(() => {
-    if (isSessionKnown) {
+    if (isSessionKnown && isFontSettled) {
       SplashScreen.hideAsync();
     }
-  }, [isSessionKnown]);
+  }, [isSessionKnown, isFontSettled]);
 
   // The Stack stays mounted while a session check is pending. Unmounting it
   // would throw away whatever the user has typed into a form.
   return (
     <>
-      <StatusBar style="dark" />
-      <Stack screenOptions={{ headerShown: false }}>
+      <StatusBar style="auto" />
+      <Stack screenOptions={screenOptions}>
         <Stack.Protected guard={isSignedIn}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>

@@ -1,6 +1,6 @@
 import { isDueForRetry, retryDelayMs } from './backoff.ts';
 import { pendingPunch, serverPunch } from './test-helpers.ts';
-import { countWaiting, currentWorkState, mergeTodayPunches, wasMadeOffline } from './today.ts';
+import { countWaiting, currentWorkState, mergeTodayPunches, wasMadeOffline, workedMinutesSoFar } from './today.ts';
 
 describe('retry backoff', () => {
   test('the delay doubles after each failure and is capped at 10 minutes', () => {
@@ -110,5 +110,33 @@ describe('countWaiting', () => {
     const queue = [pendingPunch(), pendingPunch({ clientEventId: 'event-2', refusedReason: 'No.' })];
 
     expect(countWaiting(queue)).toBe(1);
+  });
+});
+
+describe('workedMinutesSoFar', () => {
+  const day = [
+    serverPunch({ client_event_id: 'a', type: 'in', punched_at: '2026-01-05T09:00:00.000Z' }),
+    serverPunch({ client_event_id: 'b', type: 'break_start', punched_at: '2026-01-05T13:00:00.000Z' }),
+    serverPunch({ client_event_id: 'c', type: 'break_end', punched_at: '2026-01-05T13:30:00.000Z' }),
+  ];
+
+  test('breaks are left out and an open session counts up to now', () => {
+    const today = mergeTodayPunches(day, []);
+
+    expect(workedMinutesSoFar(today, new Date('2026-01-05T14:00:00.000Z'))).toBe(270);
+  });
+
+  test('after clocking out the total stops growing', () => {
+    const clockOut = serverPunch({ client_event_id: 'd', type: 'out', punched_at: '2026-01-05T15:30:00.000Z' });
+    const today = mergeTodayPunches([...day, clockOut], []);
+
+    expect(workedMinutesSoFar(today, new Date('2026-01-05T20:00:00.000Z'))).toBe(360);
+  });
+
+  test('a rejected punch is ignored, and no punches means no minutes', () => {
+    const rejected = mergeTodayPunches([serverPunch({ status: 'rejected' })], []);
+
+    expect(workedMinutesSoFar(rejected, new Date('2026-01-05T14:00:00.000Z'))).toBe(0);
+    expect(workedMinutesSoFar([], new Date())).toBe(0);
   });
 });

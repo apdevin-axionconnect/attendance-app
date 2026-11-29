@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { BackButton } from '@/components/back-button';
@@ -9,6 +9,7 @@ import { RoleBadge } from '@/components/role-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ConfirmSheet } from '@/components/ui/confirm-sheet';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { LoadState } from '@/components/ui/load-state';
 import { Screen } from '@/components/ui/screen';
@@ -16,7 +17,7 @@ import { ScreenTitle } from '@/components/ui/screen-title';
 import { fetchMembers, type Member, rotateInviteCode } from '@/lib/api';
 import { useCurrentMembership, useMembership } from '@/lib/membership-context';
 import { useAsyncData } from '@/lib/use-async-data';
-import { colors, MIN_TOUCH_SIZE, spacing, typography } from '@/theme/tokens';
+import { colors, fonts, MIN_TOUCH_SIZE, spacing, typography } from '@/theme/tokens';
 
 /** Admin and manager screen: the invite code and everyone in the organisation. */
 export default function TeamScreen() {
@@ -27,6 +28,7 @@ export default function TeamScreen() {
   const { reloadMembership } = useMembership();
   const [isChangingCode, setIsChangingCode] = useState(false);
   const [codeError, setCodeError] = useState<string | null>(null);
+  const [isConfirmingNewCode, setIsConfirmingNewCode] = useState(false);
 
   // Only admins may change members; managers can look but not edit.
   const canEditMembers = membership.role === 'admin';
@@ -50,17 +52,6 @@ export default function TeamScreen() {
     setIsChangingCode(false);
   }
 
-  function confirmNewCode() {
-    Alert.alert(
-      'Replace the invite code?',
-      'The current code stops working at once. Do this after removing someone who knows it.',
-      [
-        { text: 'Cancel', style: 'cancel' },
-        { text: 'Replace', style: 'destructive', onPress: changeCode },
-      ],
-    );
-  }
-
   function handleShareCode() {
     Share.share({
       message: `Join ${membership.org_name} on Attendance with invite code ${membership.invite_code}`,
@@ -81,7 +72,12 @@ export default function TeamScreen() {
         <ErrorBanner message={codeError} />
         <Button label="Share code" onPress={handleShareCode} />
         {canEditMembers && (
-          <Button label="Replace with a new code" variant="secondary" onPress={confirmNewCode} loading={isChangingCode} />
+          <Button
+            label="Replace with a new code"
+            variant="secondary"
+            onPress={() => setIsConfirmingNewCode(true)}
+            loading={isChangingCode}
+          />
         )}
       </Card>
 
@@ -104,6 +100,18 @@ export default function TeamScreen() {
       )}
 
       <MemberActionsSheet member={selectedMember} onClose={() => setSelectedMember(null)} onChanged={reload} />
+
+      <ConfirmSheet
+        isOpen={isConfirmingNewCode}
+        title="Replace the invite code?"
+        message="The current code stops working at once. Do this after removing someone who knows it."
+        confirmLabel="Replace code"
+        onCancel={() => setIsConfirmingNewCode(false)}
+        onConfirm={() => {
+          setIsConfirmingNewCode(false);
+          changeCode();
+        }}
+      />
     </Screen>
   );
 }
@@ -138,7 +146,7 @@ function MemberRow({ member, isMe, onPress }: MemberRowProps) {
 const styles = StyleSheet.create({
   inviteCode: {
     fontSize: 32,
-    fontWeight: '700',
+    fontFamily: fonts.bold,
     letterSpacing: 4,
     color: colors.primary,
   },

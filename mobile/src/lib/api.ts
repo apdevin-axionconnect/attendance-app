@@ -242,6 +242,18 @@ export function refreshMonthlyReport(month: string): Promise<void> {
   return request('POST', `/api/reports/refresh?month=${month}`);
 }
 
+/** One day of the signed-in person's own week. */
+export type WeekDay = {
+  /** Written "YYYY-MM-DD". */
+  work_date: string;
+  worked_minutes: number;
+};
+
+/** The current week, Monday to Sunday: always seven days. */
+export function fetchMyWeek(): Promise<WeekDay[]> {
+  return request('GET', '/api/attendance/week');
+}
+
 // ---------------------------------------------------------------------
 // Leave (Exercise 8)
 // ---------------------------------------------------------------------

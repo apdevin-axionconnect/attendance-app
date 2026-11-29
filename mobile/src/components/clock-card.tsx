@@ -1,5 +1,6 @@
 import { StyleSheet, Text, View } from 'react-native';
 
+import { SlideToConfirm } from '@/components/slide-to-confirm';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { allowedPunches, WORK_STATE_LABELS, type WorkState } from '@/lib/punches/punch-state';
@@ -17,13 +18,17 @@ type ClockCardProps = {
   onPunch: (type: PunchType) => void;
 };
 
+/** Starting and ending the day are slid, so they cannot happen by accident. Breaks are a quick tap. */
+const SLID_PUNCHES: PunchType[] = ['in', 'out'];
+
 /**
  * The clock in / clock out control. It asks the state machine which punches
- * are valid right now and shows a button for each, so an invalid punch
+ * are valid right now and shows a control for each, so an invalid punch
  * (such as clocking out before clocking in) cannot even be attempted.
  */
 export function ClockCard({ workState, canPunch, isOutsideSite, savingPunch, onPunch }: ClockCardProps) {
   const actions = allowedPunches(workState);
+  const isBlocked = !canPunch || savingPunch !== null;
 
   return (
     <Card>
@@ -39,17 +44,27 @@ export function ClockCard({ workState, canPunch, isOutsideSite, savingPunch, onP
       )}
 
       <View style={styles.actions}>
-        {actions.map((type) => (
-          <Button
-            key={type}
-            label={PUNCH_ACTION_LABELS[type]}
-            // Starting a break is the optional action, so it is the quieter button.
-            variant={type === 'break_start' ? 'secondary' : 'primary'}
-            onPress={() => onPunch(type)}
-            loading={savingPunch === type}
-            disabled={!canPunch || savingPunch !== null}
-          />
-        ))}
+        {actions.map((type) =>
+          SLID_PUNCHES.includes(type) ? (
+            <SlideToConfirm
+              key={type}
+              label={PUNCH_ACTION_LABELS[type]}
+              onConfirm={() => onPunch(type)}
+              loading={savingPunch === type}
+              disabled={isBlocked}
+            />
+          ) : (
+            <Button
+              key={type}
+              label={PUNCH_ACTION_LABELS[type]}
+              // Starting a break is the optional action, so it is the quieter button.
+              variant={type === 'break_start' ? 'secondary' : 'primary'}
+              onPress={() => onPunch(type)}
+              loading={savingPunch === type}
+              disabled={isBlocked}
+            />
+          ),
+        )}
       </View>
     </Card>
   );

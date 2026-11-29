@@ -1,19 +1,9 @@
-import { Ionicons } from '@expo/vector-icons';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { capitalise, formatTime } from '@/lib/format';
-import { PUNCH_LABELS, type PunchType, type PunchView } from '@/lib/punches/types';
+import { PUNCH_LABELS, type PunchView } from '@/lib/punches/types';
 import { colors, spacing, typography } from '@/theme/tokens';
-
-type IoniconName = keyof typeof Ionicons.glyphMap;
-
-const PUNCH_ICONS: Record<PunchType, IoniconName> = {
-  in: 'log-in-outline',
-  out: 'log-out-outline',
-  break_start: 'cafe-outline',
-  break_end: 'play-outline',
-};
 
 const STATUS_BADGES: Record<PunchView['status'], { label: string; tone: BadgeTone }> = {
   accepted: { label: 'Accepted', tone: 'success' },
@@ -27,46 +17,74 @@ type PunchListProps = {
   punches: PunchView[];
 };
 
-/** A day's punches as a timeline, each with its status and, if flagged, the reason. */
+/**
+ * A day's punches as a timeline: a dot for each punch, joined by a line,
+ * so the day reads from top to bottom. Each has its status and, if it was
+ * flagged, the reason.
+ */
 export function PunchList({ punches }: PunchListProps) {
   return (
-    <View style={styles.list}>
-      {punches.map((punch) => (
-        <PunchRow key={punch.clientEventId} punch={punch} />
+    <View>
+      {punches.map((punch, index) => (
+        <PunchRow key={punch.clientEventId} punch={punch} isLast={index === punches.length - 1} />
       ))}
     </View>
   );
 }
 
-function PunchRow({ punch }: { punch: PunchView }) {
+function PunchRow({ punch, isLast }: { punch: PunchView; isLast: boolean }) {
   const badge = STATUS_BADGES[punch.status];
   const note = punch.flagReason ?? punch.syncError;
 
   return (
     <View style={styles.row}>
-      <Ionicons name={PUNCH_ICONS[punch.type]} size={22} color={colors.primary} />
-      <View style={styles.text}>
+      <View style={styles.rail} accessible={false}>
+        <View style={styles.dot} />
+        {!isLast && <View style={styles.line} />}
+      </View>
+
+      <View style={[styles.text, !isLast && styles.textWithNext]}>
+        <Text style={typography.label}>{formatTime(punch.time)}</Text>
         <Text style={typography.body}>{PUNCH_LABELS[punch.type]}</Text>
-        <Text style={typography.caption}>{formatTime(punch.time)}</Text>
         {note ? <Text style={styles.note}>{capitalise(note)}</Text> : null}
       </View>
+
       <Badge label={badge.label} tone={badge.tone} />
     </View>
   );
 }
 
+const DOT_SIZE = 12;
+
 const styles = StyleSheet.create({
-  list: {
-    gap: spacing.md,
-  },
   row: {
     flexDirection: 'row',
     alignItems: 'flex-start',
     gap: spacing.md,
   },
+  rail: {
+    alignSelf: 'stretch',
+    alignItems: 'center',
+    width: DOT_SIZE,
+    paddingTop: spacing.xs,
+  },
+  dot: {
+    width: DOT_SIZE,
+    height: DOT_SIZE,
+    borderRadius: DOT_SIZE / 2,
+    backgroundColor: colors.primary,
+  },
+  line: {
+    flex: 1,
+    width: 2,
+    backgroundColor: colors.border,
+  },
   text: {
     flex: 1,
     gap: spacing.xs,
+  },
+  textWithNext: {
+    paddingBottom: spacing.md,
   },
   note: {
     ...typography.caption,

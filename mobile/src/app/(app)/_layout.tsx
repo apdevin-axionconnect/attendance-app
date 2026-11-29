@@ -6,6 +6,7 @@ import { Screen } from '@/components/ui/screen';
 import { authClient } from '@/lib/auth-client';
 import { MembershipProvider, useMembership } from '@/lib/membership-context';
 import { PunchesProvider } from '@/lib/punches/punches-context';
+import { screenOptions } from '@/theme/tokens';
 
 /**
  * Layout for signed-in users. It loads the user's membership first, then
@@ -46,7 +47,7 @@ function AppScreens({ userId }: { userId: string }) {
   const hasOrganisation = membership !== null;
 
   const screens = (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={screenOptions}>
       <Stack.Protected guard={hasOrganisation}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="capture" />

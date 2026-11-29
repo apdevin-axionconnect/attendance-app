@@ -1,21 +1,12 @@
-import { Ionicons } from '@expo/vector-icons';
 import { Tabs } from 'expo-router';
 
+import { FloatingTabBar } from '@/components/floating-tab-bar';
 import { useMembership } from '@/lib/membership-context';
 import { canManageOrganisation } from '@/lib/roles';
 import { colors } from '@/theme/tokens';
 
-type IoniconName = keyof typeof Ionicons.glyphMap;
-
-/** Builds the icon function a tab needs from an icon name. */
-function tabIcon(name: IoniconName) {
-  return function TabIcon({ focused, size }: { focused: boolean; size: number }) {
-    return <Ionicons name={name} size={size} color={focused ? colors.primary : colors.textMuted} />;
-  };
-}
-
 /**
- * Bottom tabs. Everyone gets Home and Profile. The Manage tab is shown only
+ * Bottom tabs, drawn by FloatingTabBar. Everyone gets Home, Leave and Profile. The Manage tab is shown only
  * to admins and managers.
  *
  * Hiding the tab is for a tidy interface, not for security: a staff
@@ -34,24 +25,16 @@ export default function TabsLayout() {
   const canManage = canManageOrganisation(membership.role);
 
   return (
-    <Tabs
-      screenOptions={{
-        headerShown: false,
-        tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textMuted,
-        tabBarStyle: { backgroundColor: colors.surface, borderTopColor: colors.border },
-        tabBarLabelStyle: { fontSize: 12, fontWeight: '600' },
-      }}>
-      <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('home-outline') }} />
-
-      <Tabs.Screen name="leave" options={{ title: 'Leave', tabBarIcon: tabIcon('calendar-outline') }} />
+    <Tabs tabBar={(props) => <FloatingTabBar {...props} />} screenOptions={{ headerShown: false, sceneStyle: { backgroundColor: colors.background } }}>
+      <Tabs.Screen name="index" options={{ title: 'Home' }} />
+      <Tabs.Screen name="leave" options={{ title: 'Leave' }} />
 
       <Tabs.Protected guard={canManage}>
-        <Tabs.Screen name="live" options={{ title: 'Live', tabBarIcon: tabIcon('pulse-outline') }} />
-        <Tabs.Screen name="manage" options={{ title: 'Manage', tabBarIcon: tabIcon('settings-outline') }} />
+        <Tabs.Screen name="live" options={{ title: 'Live' }} />
+        <Tabs.Screen name="manage" options={{ title: 'Manage' }} />
       </Tabs.Protected>
 
-      <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: tabIcon('person-outline') }} />
+      <Tabs.Screen name="profile" options={{ title: 'Profile' }} />
     </Tabs>
   );
 }
