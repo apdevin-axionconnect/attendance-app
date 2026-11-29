@@ -72,6 +72,27 @@ export function validateOrganisationName(name: string): string | null {
   return null;
 }
 
+/** Same limits as the check constraint on sites.radius_m in db/schema.sql. */
+export const MIN_RADIUS_M = 20;
+export const MAX_RADIUS_M = 5000;
+
+export function validateSiteName(name: string): string | null {
+  if (name.trim().length < MIN_NAME_LENGTH) {
+    return 'Enter a name for this site.';
+  }
+  return null;
+}
+
+/** The radius is typed as text, so it is checked as text. */
+export function validateRadius(radiusText: string): string | null {
+  const radius = Number(radiusText.trim());
+  const isWholeNumber = radiusText.trim().length > 0 && Number.isInteger(radius);
+  if (!isWholeNumber || radius < MIN_RADIUS_M || radius > MAX_RADIUS_M) {
+    return `Enter a whole number from ${MIN_RADIUS_M} to ${MAX_RADIUS_M}.`;
+  }
+  return null;
+}
+
 export function validateInviteCode(code: string): string | null {
   if (code.trim().length === 0) {
     return 'Enter the code your admin gave you.';

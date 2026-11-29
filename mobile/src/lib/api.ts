@@ -39,7 +39,11 @@ export type Member = {
  * we sign out locally, and the route guard in app/_layout.tsx sends the
  * user back to the sign-in screen.
  */
-async function request<T>(method: 'GET' | 'POST' | 'PATCH', path: string, body?: object): Promise<T> {
+export async function request<T>(
+  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
+  path: string,
+  body?: object,
+): Promise<T> {
   const sessionCookie = await authClient.getCookie();
 
   let response: Response;
@@ -94,4 +98,56 @@ export function updateMember(
   change: { role?: MemberRole; status?: MemberStatus },
 ): Promise<void> {
   return request('PATCH', `/api/members/${membershipId}`, change);
+}
+
+// ---------------------------------------------------------------------
+// Sites (Exercise 3)
+// ---------------------------------------------------------------------
+
+/** A work location with a circular geofence. */
+export type Site = {
+  id: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  radius_m: number;
+};
+
+/** A site as the admin sees it in the Sites tab. */
+export type ManagedSite = Site & {
+  is_active: boolean;
+  assigned_count: number;
+};
+
+export type SiteMember = {
+  membership_id: string;
+  full_name: string;
+  role: MemberRole;
+  is_assigned: boolean;
+};
+
+export type SiteDetail = Site & {
+  is_active: boolean;
+  members: SiteMember[];
+};
+
+export function fetchSites(): Promise<ManagedSite[]> {
+  return request('GET', '/api/sites');
+}
+
+/** The active sites the signed-in user may clock in at. */
+export function fetchMySites(): Promise<Site[]> {
+  return request('GET', '/api/my-sites');
+}
+
+export function createSite(site: Omit<Site, 'id'>): Promise<Site> {
+  return request('POST', '/api/sites', site);
+}
+
+export function fetchSiteDetail(siteId: string): Promise<SiteDetail> {
+  return request('GET', `/api/sites/${siteId}`);
+}
+
+export function setSiteAssignment(siteId: string, membershipId: string, isAssigned: boolean): Promise<void> {
+  return request(isAssigned ? 'PUT' : 'DELETE', `/api/sites/${siteId}/members/${membershipId}`);
 }

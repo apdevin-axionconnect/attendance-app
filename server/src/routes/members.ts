@@ -8,7 +8,7 @@ import {
 } from '../db/memberships.ts';
 import { withUserContext } from '../db/pool.ts';
 import { HttpError } from '../http/http-error.ts';
-import { readOptionalChoice } from '../http/read-body.ts';
+import { readOptionalChoice, readPathParam } from '../http/read-body.ts';
 import { requireSession } from '../middleware/require-session.ts';
 
 export const membersRouter = Router();
@@ -45,7 +45,7 @@ membersRouter.get('/members', requireSession, async (_req, res) => {
  */
 membersRouter.patch('/members/:membershipId', requireSession, async (req, res) => {
   const userId: string = res.locals.userId;
-  const membershipId = req.params.membershipId;
+  const membershipId = readPathParam(req.params.membershipId);
   const newRole = readOptionalChoice(req.body, 'role', MEMBER_ROLES);
   const newStatus = readOptionalChoice(req.body, 'status', MEMBER_STATUSES);
 

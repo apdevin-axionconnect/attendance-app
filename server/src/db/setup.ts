@@ -3,10 +3,10 @@
  *
  * 1. Creates the login tables Better Auth needs ("user", "session", ...).
  * 2. Runs db/schema.sql once, which creates the attendance tables.
- * 3. Runs every file in db/migrations, in name order.
+ * 3. Runs each file in db/migrations that has not been applied yet, in name
+ *    order, and records it in the schema_migrations table.
  *
- * Safe to run again at any time: step 2 is skipped when the tables exist,
- * and every migration file is written so that re-running it changes nothing.
+ * Safe to run again at any time: finished steps are skipped.
  */
 import { readdir, readFile } from 'node:fs/promises';
 
@@ -41,9 +41,22 @@ async function setUpDatabase() {
     console.log('Attendance tables created from db/schema.sql.');
   }
 
+  await pool.query(
+    `CREATE TABLE IF NOT EXISTS schema_migrations (
+       file_name  text PRIMARY KEY,
+       applied_at timestamptz NOT NULL DEFAULT now()
+     )`,
+  );
+  const applied = await pool.query<{ file_name: string }>('SELECT file_name FROM schema_migrations');
+  const appliedNames = applied.rows.map((row) => row.file_name);
+
   const migrationFiles = (await readdir(MIGRATIONS_FOLDER)).sort();
   for (const fileName of migrationFiles) {
+    if (appliedNames.includes(fileName)) {
+      continue;
+    }
     await runSqlFile(new URL(fileName, MIGRATIONS_FOLDER));
+    await pool.query('INSERT INTO schema_migrations (file_name) VALUES ($1)', [fileName]);
     console.log(`Applied ${fileName}.`);
   }
 }

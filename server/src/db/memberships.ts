@@ -1,5 +1,7 @@
 import type { PoolClient } from 'pg';
 
+import { HttpError } from '../http/http-error.ts';
+
 export const MEMBER_ROLES = ['admin', 'manager', 'staff'] as const;
 export const MEMBER_STATUSES = ['active', 'removed'] as const;
 
@@ -39,4 +41,22 @@ export async function findCurrentMembership(
     [userId],
   );
   return result.rows[0] ?? null;
+}
+
+/** The caller's membership, or a 403 error if they are not in an organisation. */
+export async function requireMembership(client: PoolClient, userId: string): Promise<CurrentMembership> {
+  const membership = await findCurrentMembership(client, userId);
+  if (!membership) {
+    throw new HttpError(403, 'Join or create an organisation first.');
+  }
+  return membership;
+}
+
+/** Like requireMembership, but the caller must also be an admin or manager. */
+export async function requireManager(client: PoolClient, userId: string): Promise<CurrentMembership> {
+  const membership = await requireMembership(client, userId);
+  if (!canManageOrganisation(membership.role)) {
+    throw new HttpError(403, 'Only admins and managers can do this.');
+  }
+  return membership;
 }

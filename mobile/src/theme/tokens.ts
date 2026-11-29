@@ -23,6 +23,12 @@ export const colors = {
 
   danger: '#B91C1C',
   dangerSoft: '#FEF2F2',
+
+  success: '#15803D',
+  successSoft: '#F0FDF4',
+
+  warning: '#B45309',
+  warningSoft: '#FFFBEB',
 } as const;
 
 export const spacing = {

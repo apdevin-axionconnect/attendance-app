@@ -36,6 +36,8 @@ function AppScreens() {
     <Stack screenOptions={{ headerShown: false }}>
       <Stack.Protected guard={hasOrganisation}>
         <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="add-site" />
+        <Stack.Screen name="site/[siteId]" />
       </Stack.Protected>
 
       <Stack.Protected guard={!hasOrganisation}>

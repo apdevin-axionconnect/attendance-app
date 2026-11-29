@@ -2,7 +2,7 @@ import { StyleSheet, Text, View } from 'react-native';
 
 import { colors, radius, spacing } from '@/theme/tokens';
 
-type BadgeTone = 'primary' | 'neutral' | 'danger';
+export type BadgeTone = 'primary' | 'neutral' | 'danger' | 'success' | 'warning';
 
 type BadgeProps = {
   label: string;
@@ -13,6 +13,8 @@ const TONE_COLORS: Record<BadgeTone, { background: string; text: string }> = {
   primary: { background: colors.primarySoft, text: colors.primary },
   neutral: { background: colors.surfaceMuted, text: colors.textMuted },
   danger: { background: colors.dangerSoft, text: colors.danger },
+  success: { background: colors.successSoft, text: colors.success },
+  warning: { background: colors.warningSoft, text: colors.warning },
 };
 
 /** Small coloured label, used for roles and statuses. */

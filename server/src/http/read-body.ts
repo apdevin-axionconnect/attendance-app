@@ -18,6 +18,40 @@ export function readRequiredText(body: unknown, field: string, maxLength: number
   return trimmed;
 }
 
+/** Reads a number field that must lie between min and max (inclusive). */
+export function readRequiredNumber(body: unknown, field: string, min: number, max: number): number {
+  const value = readField(body, field);
+  if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max) {
+    throw new HttpError(400, `"${field}" must be a number between ${min} and ${max}.`);
+  }
+  return value;
+}
+
+/** Reads a true/false field. Returns the fallback when the field was not sent. */
+export function readBoolean(body: unknown, field: string, fallback: boolean): boolean {
+  const value = readField(body, field);
+  if (value === undefined || value === null) {
+    return fallback;
+  }
+  if (typeof value !== 'boolean') {
+    throw new HttpError(400, `"${field}" must be true or false.`);
+  }
+  return value;
+}
+
+/** Reads a text field that may be left out. Returns null when it is missing or blank. */
+export function readOptionalText(body: unknown, field: string, maxLength: number): string | null {
+  const value = readField(body, field);
+  if (value === undefined || value === null) {
+    return null;
+  }
+  if (typeof value !== 'string' || value.length > maxLength) {
+    throw new HttpError(400, `"${field}" must be text of ${maxLength} characters or fewer.`);
+  }
+  const trimmed = value.trim();
+  return trimmed.length > 0 ? trimmed : null;
+}
+
 /**
  * Reads an optional field that must be one of a fixed list of values,
  * such as a role. Returns null when the field was not sent.
@@ -44,4 +78,12 @@ function readField(body: unknown, field: string): unknown {
     return undefined;
   }
   return (body as Record<string, unknown>)[field];
+}
+
+/** Reads one ":name" part of the URL, such as the id in /api/sites/:siteId. */
+export function readPathParam(value: unknown): string {
+  if (typeof value !== 'string') {
+    throw new HttpError(400, 'That address is not valid.');
+  }
+  return value;
 }

@@ -46,6 +46,7 @@ export default function TabsLayout() {
 
       <Tabs.Protected guard={canSeeTeam}>
         <Tabs.Screen name="team" options={{ title: 'Team', tabBarIcon: tabIcon('people-outline') }} />
+        <Tabs.Screen name="sites" options={{ title: 'Sites', tabBarIcon: tabIcon('location-outline') }} />
       </Tabs.Protected>
 
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: tabIcon('person-outline') }} />
