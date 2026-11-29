@@ -45,6 +45,8 @@ function AppScreens() {
         <Stack.Screen name="sites" />
         <Stack.Screen name="add-site" />
         <Stack.Screen name="site/[siteId]" />
+        <Stack.Screen name="flagged" />
+        <Stack.Screen name="member-day/[membershipId]" />
       </Stack.Protected>
 
       <Stack.Protected guard={!hasOrganisation}>

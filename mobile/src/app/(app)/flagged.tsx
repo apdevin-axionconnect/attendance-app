@@ -1,0 +1,115 @@
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+
+import { BackButton } from '@/components/back-button';
+import { SelfieImage } from '@/components/selfie-image';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card } from '@/components/ui/card';
+import { EmptyState } from '@/components/ui/empty-state';
+import { ErrorBanner } from '@/components/ui/error-banner';
+import { LoadState } from '@/components/ui/load-state';
+import { Screen } from '@/components/ui/screen';
+import { ScreenTitle } from '@/components/ui/screen-title';
+import { fetchFlaggedPunches, type FlaggedPunch, reviewPunch } from '@/lib/api';
+import { capitalise, formatDay, formatTime } from '@/lib/format';
+import { formatDistance } from '@/lib/geo';
+import { PUNCH_LABELS } from '@/lib/punches/types';
+import { useAsyncData } from '@/lib/use-async-data';
+import { useLiveUpdates } from '@/lib/use-live-updates';
+import { spacing, typography } from '@/theme/tokens';
+
+/** Admin screen: punches the server flagged, each with the evidence and a decision. */
+export default function FlaggedScreen() {
+  const { data: punches, error, isLoading, reload } = useAsyncData(fetchFlaggedPunches);
+  const [decidingId, setDecidingId] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+
+  // Another admin may be reviewing at the same time; keep the queue current.
+  useLiveUpdates(reload);
+
+  async function handleDecision(punch: FlaggedPunch, status: 'accepted' | 'rejected') {
+    setDecidingId(punch.id);
+    setSaveError(null);
+    try {
+      await reviewPunch(punch.id, status);
+      await reload();
+    } catch (failure) {
+      setSaveError(failure instanceof Error ? failure.message : 'Could not save your decision.');
+    }
+    setDecidingId(null);
+  }
+
+  return (
+    <Screen>
+      <BackButton />
+      <ScreenTitle title="Flagged punches" subtitle="Check the selfie and the reason, then approve or reject." />
+
+      <ErrorBanner message={saveError} />
+      <LoadState isLoading={isLoading} error={punches ? null : error} onRetry={reload} />
+
+      {punches && punches.length === 0 && (
+        <EmptyState icon="checkmark-circle-outline" title="All clear" message="There are no flagged punches to review." />
+      )}
+
+      {punches?.map((punch) => (
+        <Card key={punch.id}>
+          <View style={styles.evidence}>
+            {punch.has_selfie && <SelfieImage punchId={punch.id} />}
+            <View style={styles.details}>
+              <Text style={typography.heading}>{punch.full_name}</Text>
+              <Text style={typography.body}>{PUNCH_LABELS[punch.type]}</Text>
+              <Text style={typography.caption}>
+                {formatDay(punch.punched_at)}, {formatTime(punch.punched_at)} · {punch.site_name}
+              </Text>
+              {punch.distance_m !== null && (
+                <Text style={typography.caption}>
+                  {formatDistance(punch.distance_m)} from the centre (allowed {formatDistance(punch.radius_m)})
+                </Text>
+              )}
+              <Badge label={capitalise(punch.flag_reason ?? 'flagged')} tone="warning" />
+              {punch.is_offline && <Badge label="Made offline" />}
+            </View>
+          </View>
+
+          <View style={styles.actions}>
+            <View style={styles.action}>
+              <Button
+                label="Reject"
+                variant="secondary"
+                onPress={() => handleDecision(punch, 'rejected')}
+                disabled={decidingId !== null}
+              />
+            </View>
+            <View style={styles.action}>
+              <Button
+                label="Approve"
+                onPress={() => handleDecision(punch, 'accepted')}
+                loading={decidingId === punch.id}
+                disabled={decidingId !== null}
+              />
+            </View>
+          </View>
+        </Card>
+      ))}
+    </Screen>
+  );
+}
+
+const styles = StyleSheet.create({
+  evidence: {
+    flexDirection: 'row',
+    gap: spacing.md,
+  },
+  details: {
+    flex: 1,
+    gap: spacing.xs,
+  },
+  actions: {
+    flexDirection: 'row',
+    gap: spacing.sm,
+  },
+  action: {
+    flex: 1,
+  },
+});

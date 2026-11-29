@@ -1,5 +1,6 @@
 import { authClient } from './auth-client';
 import { API_URL } from './env';
+import type { PunchType, ServerPunch } from './punches/types';
 import type { MemberRole, MemberStatus } from './roles';
 
 const HTTP_UNAUTHORIZED = 401;
@@ -173,4 +174,60 @@ export function fetchSiteDetail(siteId: string): Promise<SiteDetail> {
 
 export function setSiteAssignment(siteId: string, membershipId: string, isAssigned: boolean): Promise<void> {
   return request(isAssigned ? 'PUT' : 'DELETE', `/api/sites/${siteId}/members/${membershipId}`);
+}
+
+// ---------------------------------------------------------------------
+// Admin live view (Exercise 6)
+// ---------------------------------------------------------------------
+
+export type BoardState = 'in' | 'on_break' | 'out' | 'not_arrived';
+
+/** One person on the "who is in" board. */
+export type BoardEntry = {
+  membership_id: string;
+  full_name: string;
+  state: BoardState;
+  /** Time of the punch that put them in this state, or null if they have not arrived. */
+  since: string | null;
+};
+
+/** A punch waiting for an admin to approve or reject it. */
+export type FlaggedPunch = {
+  id: string;
+  type: PunchType;
+  flag_reason: string | null;
+  punched_at: string;
+  distance_m: number | null;
+  is_offline: boolean;
+  face_score: number | null;
+  has_selfie: boolean;
+  full_name: string;
+  site_name: string;
+  radius_m: number;
+};
+
+export type MemberDay = {
+  full_name: string;
+  punches: ServerPunch[];
+};
+
+export function fetchBoard(): Promise<BoardEntry[]> {
+  return request('GET', '/api/board');
+}
+
+export function fetchFlaggedPunches(): Promise<FlaggedPunch[]> {
+  return request('GET', '/api/punches/flagged');
+}
+
+export function reviewPunch(punchId: string, status: 'accepted' | 'rejected'): Promise<void> {
+  return request('PATCH', `/api/punches/${punchId}/review`, { status });
+}
+
+export function fetchMemberDay(membershipId: string): Promise<MemberDay> {
+  return request('GET', `/api/members/${membershipId}/punches`);
+}
+
+/** Address of a punch's selfie. It only opens with the session cookie attached. */
+export function selfieUrl(punchId: string): string {
+  return `${API_URL}/api/punches/${punchId}/selfie`;
 }

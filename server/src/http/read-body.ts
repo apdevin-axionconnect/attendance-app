@@ -109,3 +109,34 @@ export function readRequiredChoice<Choice extends string>(
   }
   return choice;
 }
+
+const ISO_DATE_LENGTH = 'YYYY-MM-DD'.length;
+
+/**
+ * Reads an optional calendar date written as YYYY-MM-DD, for example from
+ * the query string. Returns null when it was not sent.
+ */
+export function readOptionalDate(value: unknown): string | null {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+  const looksLikeDate =
+    typeof value === 'string' &&
+    value.length === ISO_DATE_LENGTH &&
+    value[4] === '-' &&
+    value[7] === '-' &&
+    !Number.isNaN(Date.parse(value));
+  if (!looksLikeDate) {
+    throw new HttpError(400, 'Dates must be written as YYYY-MM-DD.');
+  }
+  return value;
+}
+
+/** Like readOptionalDate, but the date must be present. */
+export function readRequiredDate(value: unknown, field: string): string {
+  const date = readOptionalDate(value);
+  if (date === null) {
+    throw new HttpError(400, `"${field}" is required, written as YYYY-MM-DD.`);
+  }
+  return date;
+}

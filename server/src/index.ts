@@ -5,6 +5,8 @@ import pg from 'pg';
 import { auth } from './auth.ts';
 import { config } from './config.ts';
 import { HttpError } from './http/http-error.ts';
+import { attachLiveUpdates } from './realtime/live-updates.ts';
+import { boardRouter } from './routes/board.ts';
 import { membersRouter } from './routes/members.ts';
 import { organisationsRouter } from './routes/organisations.ts';
 import { profileRouter } from './routes/profile.ts';
@@ -20,12 +22,18 @@ const app = express();
 // express.json() because Better Auth reads the request body itself.
 app.all('/api/auth/*splat', toNodeHandler(auth));
 
+// Used by hosting platforms and uptime checks to see that the server is alive.
+app.get('/api/health', (_req, res) => {
+  res.json({ status: 'ok' });
+});
+
 app.use(express.json());
 app.use('/api', profileRouter);
 app.use('/api', organisationsRouter);
 app.use('/api', membersRouter);
 app.use('/api', sitesRouter);
 app.use('/api', punchesRouter);
+app.use('/api', boardRouter);
 
 // Every error thrown in a route ends up here. An HttpError carries a message
 // written for the user; anything else is logged and hidden from the phone.
@@ -42,6 +50,9 @@ app.use((error: unknown, _req: Request, res: Response, _next: NextFunction) => {
   res.status(500).json({ message: 'Something went wrong. Please try again.' });
 });
 
-app.listen(config.port, () => {
+const server = app.listen(config.port, () => {
   console.log(`Attendance API listening on port ${config.port}`);
 });
+
+// The admin board's live updates share the same port, over a WebSocket.
+attachLiveUpdates(server);
