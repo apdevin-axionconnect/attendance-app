@@ -3,6 +3,7 @@ import { Router } from 'express';
 import { requireManager } from '../db/memberships.ts';
 import { withUserContext } from '../db/pool.ts';
 import { HttpError } from '../http/http-error.ts';
+import { reportRefreshLimit } from '../middleware/rate-limit.ts';
 import { requireSession } from '../middleware/require-session.ts';
 import { rollUpOrganisationDay } from '../jobs/rollup.ts';
 
@@ -55,7 +56,7 @@ reportsRouter.get('/reports/monthly', requireSession, async (req, res) => {
  * admin who does not want to wait for the hourly job. Days in the future
  * are skipped.
  */
-reportsRouter.post('/reports/refresh', requireSession, async (req, res) => {
+reportsRouter.post('/reports/refresh', requireSession, reportRefreshLimit, async (req, res) => {
   const userId: string = res.locals.userId;
   const firstDay = firstDayOfMonth(req.query.month);
 

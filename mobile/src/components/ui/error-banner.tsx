@@ -13,7 +13,7 @@ export function ErrorBanner({ message }: ErrorBannerProps) {
   }
 
   return (
-    <View style={styles.banner} accessibilityRole="alert">
+    <View style={styles.banner} accessible accessibilityRole="alert">
       <Text style={styles.message}>{message}</Text>
     </View>
   );

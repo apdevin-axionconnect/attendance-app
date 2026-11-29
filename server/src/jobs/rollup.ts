@@ -37,11 +37,19 @@ export async function rollUpAroundPunch(membershipId: string, punchDate: string)
 /**
  * Recalculates a range of days for one member, skipping days that have not
  * happened yet. Called when leave is approved for dates already summarised.
+ *
+ * "Not happened yet" is judged in the organisation's own timezone. The
+ * database server runs on UTC, where it can still be yesterday.
  */
-export async function rollUpMemberDays(membershipId: string, firstDate: string, lastDate: string): Promise<void> {
+export async function rollUpMemberDays(
+  membershipId: string,
+  firstDate: string,
+  lastDate: string,
+  timezone: string,
+): Promise<void> {
   await pool.query(
     `SELECT rollup_attendance(day::date, NULL, $1)
-       FROM generate_series($2::date, LEAST($3::date, current_date), interval '1 day') AS day`,
-    [membershipId, firstDate, lastDate],
+       FROM generate_series($2::date, LEAST($3::date, (now() AT TIME ZONE $4)::date), interval '1 day') AS day`,
+    [membershipId, firstDate, lastDate, timezone],
   );
 }

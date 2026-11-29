@@ -44,7 +44,12 @@ export async function sendPush(userIds: string[], message: PushMessage): Promise
     const tokens = result.rows.map((row) => row.token);
 
     for (let start = 0; start < tokens.length; start += MAX_MESSAGES_PER_REQUEST) {
-      await sendBatch(tokens.slice(start, start + MAX_MESSAGES_PER_REQUEST), message);
+      // Each batch stands alone: one batch Expo refuses must not stop the rest.
+      try {
+        await sendBatch(tokens.slice(start, start + MAX_MESSAGES_PER_REQUEST), message);
+      } catch (error) {
+        console.error('A batch of push notifications failed:', error);
+      }
     }
   } catch (error) {
     console.error('Push notification failed:', error);

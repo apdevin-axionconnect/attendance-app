@@ -2,8 +2,14 @@ import express, { Router } from 'express';
 
 import { requireMembership } from '../db/memberships.ts';
 import { pool, withUserContext } from '../db/pool.ts';
-import { embedFace, FaceServiceUnavailableError, NoFaceFoundError } from '../face/face-service-client.ts';
+import {
+  embedFace,
+  FaceServiceUnavailableError,
+  NoFaceFoundError,
+  UnreadableImageError,
+} from '../face/face-service-client.ts';
 import { HttpError } from '../http/http-error.ts';
+import { faceEnrolLimit } from '../middleware/rate-limit.ts';
 import { requireSession } from '../middleware/require-session.ts';
 
 const MAX_PHOTO_SIZE = '1mb';
@@ -38,6 +44,7 @@ faceRouter.get('/face', requireSession, async (_req, res) => {
 faceRouter.post(
   '/face/enrol',
   requireSession,
+  faceEnrolLimit,
   express.raw({ type: 'image/jpeg', limit: MAX_PHOTO_SIZE }),
   async (req, res) => {
     const userId: string = res.locals.userId;
@@ -55,7 +62,7 @@ faceRouter.post(
     try {
       face = await embedFace(req.body);
     } catch (error) {
-      if (error instanceof NoFaceFoundError) {
+      if (error instanceof NoFaceFoundError || error instanceof UnreadableImageError) {
         throw new HttpError(422, 'We could not see a face in that photo. Try again in better light.');
       }
       if (error instanceof FaceServiceUnavailableError) {

@@ -68,7 +68,12 @@ export default function FlaggedScreen() {
                 </Text>
               )}
               <Badge label={capitalise(punch.flag_reason ?? 'flagged')} tone="warning" />
-              {punch.is_offline && <Badge label="Made offline" />}
+              {punch.is_offline && (
+                <Text style={typography.caption}>
+                  Made offline. The time above is the phone&apos;s; it reached the server at{' '}
+                  {formatTime(punch.server_time)} on {formatDay(punch.server_time)}.
+                </Text>
+              )}
               {punch.face_score !== null && (
                 <Text style={typography.caption}>
                   Face match {Math.round(punch.face_score * 100)}% (compared with their enrolled face)

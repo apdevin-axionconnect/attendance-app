@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
-import { router } from 'expo-router';
-import { useState } from 'react';
+import { router, useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ClockCard } from '@/components/clock-card';
@@ -21,6 +21,7 @@ import { findNearestSite } from '@/lib/nearest-site';
 import { usePunches } from '@/lib/punches/punches-context';
 import { currentWorkState } from '@/lib/punches/today';
 import type { PunchType } from '@/lib/punches/types';
+import { canManageOrganisation } from '@/lib/roles';
 import { useAsyncData } from '@/lib/use-async-data';
 import { useLiveLocation } from '@/lib/use-live-location';
 import { spacing, typography } from '@/theme/tokens';
@@ -32,17 +33,34 @@ export default function HomeScreen() {
   const { data: session } = authClient.useSession();
   const membership = useCurrentMembership();
   const { reloadMembership } = useMembership();
-  const { data: sites, error, isLoading, reload: reloadSites } = useAsyncData(fetchMySites);
+  // The site list is saved on the phone, so Home still works with no connection.
+  const sitesCacheKey = `my-sites:${session?.user.id ?? ''}`;
+  const {
+    data: sites,
+    error,
+    isLoading,
+    reload: reloadSites,
+  } = useAsyncData(fetchMySites, { cacheKey: sitesCacheKey });
   const { location, retry: retryLocation } = useLiveLocation();
-  const { today, pendingCount, isSyncing, recordPunch, syncNow, refresh: refreshPunches } = usePunches();
+  const { today, isLoaded, pendingCount, isSyncing, recordPunch, syncNow, refresh: refreshPunches } = usePunches();
   const [isRefreshing, setIsRefreshing] = useState(false);
-  const [savingPunch, setSavingPunch] = useState<PunchType | null>(null);
+  const [busyPunch, setBusyPunch] = useState<PunchType | null>(null);
   const [punchError, setPunchError] = useState<string | null>(null);
+
+  // Coming back to Home (for example from the Sites screen, or from the
+  // selfie screen) picks up a new site assignment and re-enables the buttons.
+  useFocusEffect(
+    useCallback(() => {
+      setBusyPunch(null);
+      reloadSites();
+    }, [reloadSites]),
+  );
 
   const firstName = session?.user.name.split(' ')[0] ?? '';
   const hasSites = sites !== undefined && sites.length > 0;
   const nearest = hasSites && location.status === 'ready' ? findNearestSite(sites, location) : null;
   const workState = currentWorkState(today);
+  const isManager = canManageOrganisation(membership.role);
 
   // Pull down to pick up changes made by an admin and the latest punch statuses.
   async function handleRefresh() {
@@ -56,17 +74,19 @@ export default function HomeScreen() {
   }
 
   async function handlePunch(type: PunchType) {
-    if (!nearest || location.status !== 'ready') {
+    // busyPunch also stops a quick double tap from opening two selfie screens.
+    if (busyPunch !== null || !nearest || location.status !== 'ready') {
       return;
     }
     setPunchError(null);
+    setBusyPunch(type);
 
     if (PUNCHES_WITH_SELFIE.includes(type)) {
+      // busyPunch is cleared when this screen comes back into focus.
       router.push({ pathname: '/capture', params: { type, siteId: nearest.site.id } });
       return;
     }
 
-    setSavingPunch(type);
     try {
       await recordPunch({
         clientEventId: Crypto.randomUUID(),
@@ -77,12 +97,12 @@ export default function HomeScreen() {
         longitude: location.longitude,
         accuracyM: location.accuracyM,
         isMock: location.isMocked,
-        selfieUri: null,
+        selfieFileName: null,
       });
     } catch (failure) {
       setPunchError(failure instanceof Error ? failure.message : 'Could not save. Please try again.');
     }
-    setSavingPunch(null);
+    setBusyPunch(null);
   }
 
   return (
@@ -100,11 +120,22 @@ export default function HomeScreen() {
 
       <LoadState isLoading={isLoading} error={sites ? null : error} onRetry={reloadSites} />
 
-      {sites && !hasSites && (
+      {sites && !hasSites && isManager && (
+        <Card>
+          <Text style={typography.heading}>Set up your first site</Text>
+          <Text style={typography.bodyMuted}>
+            A site is a place where your team clocks in. Stand at your workplace and add it; you are
+            assigned to it automatically. Then invite your team from Manage.
+          </Text>
+          <Button label="Add a site" onPress={() => router.push('/add-site')} />
+        </Card>
+      )}
+
+      {sites && !hasSites && !isManager && (
         <EmptyState
           icon="location-outline"
           title="No site assigned yet"
-          message="Ask your admin to assign you to a work site. Pull down to refresh once they have."
+          message="Ask your admin to assign you to a work site. This screen updates when you come back to it."
         />
       )}
 
@@ -118,9 +149,11 @@ export default function HomeScreen() {
           <ErrorBanner message={punchError} />
           <ClockCard
             workState={workState}
-            canPunch={nearest !== null}
+            // Until today's punches have been read, nobody knows whether the
+            // person is clocked in, so no button is offered yet.
+            canPunch={isLoaded && nearest !== null}
             isOutsideSite={nearest !== null && !nearest.isInside}
-            savingPunch={savingPunch}
+            savingPunch={busyPunch}
             onPunch={handlePunch}
           />
         </>

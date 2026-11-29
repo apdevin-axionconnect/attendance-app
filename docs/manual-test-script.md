@@ -14,7 +14,7 @@ in Expo Go.
 
 - [ ] A: sign up as a new user. The Welcome screen appears.
 - [ ] A: close the app fully and reopen it. You are still signed in.
-- [ ] A: create an organisation. The tabs appear, including Live and Manage.
+- [ ] A: create an organisation. The tabs appear, including Live and Manage, and Home says "Set up your first site".
 - [ ] A: Manage, Team. Note the invite code.
 - [ ] B: sign up, choose "Join with a code", enter a wrong code. A clear error appears.
 - [ ] B: enter the right code. The tabs appear with no Live or Manage tab.
@@ -24,7 +24,8 @@ in Expo Go.
 ## 2. Sites and geofence (Exercise 3)
 
 - [ ] A: Manage, Sites, Add site while standing at the workplace. Use a 50 m radius.
-- [ ] A: open the site and switch B on (and yourself, if you want to clock in too).
+- [ ] A: go back to Home. Your new site shows with a distance (you are assigned automatically).
+- [ ] A: open the site and switch B on.
 - [ ] B: pull down on Home. The site card shows a distance and an **Inside** badge.
 - [ ] B: walk out of the radius. The badge changes to **Outside**.
 - [ ] B: in phone settings, deny location for the app. Home explains what to do; no crash.
@@ -40,9 +41,10 @@ in Expo Go.
 ## 4. Offline (Exercise 5)
 
 - [ ] B: turn on airplane mode. Clock in. It shows **Waiting to sync** and "1 punch waiting to sync".
-- [ ] B: close the app fully and reopen it, still in airplane mode. The punch is still there.
+- [ ] B: close the app fully and reopen it, still in airplane mode. Home opens (no error screen), shows you as clocked in, and the punch is still there.
 - [ ] B: turn airplane mode off. Within a few seconds the punch becomes Accepted or Flagged.
 - [ ] A: the member's timeline shows that punch exactly once.
+- [ ] B: in airplane mode, clock out, wait 20 minutes, then go online. The punch arrives **Flagged, Synced late**.
 - [ ] B: go offline, clock out, then force-close the app the moment you go back online. Reopen. Still exactly one clock-out on A's timeline.
 
 ## 5. Live view (Exercise 6)

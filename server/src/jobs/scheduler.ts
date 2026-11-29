@@ -1,6 +1,7 @@
 import { verifyUncheckedPunches } from '../face/verify-punch.ts';
 import { sendClockOutReminders } from './clock-out-reminder.ts';
 import { rollUpRecentDays } from './rollup.ts';
+import { deleteOldSelfies } from './selfie-retention.ts';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
 
@@ -19,6 +20,7 @@ const HOURLY_JOBS: Job[] = [
   { name: 'attendance roll-up', run: rollUpRecentDays },
   { name: 'clock-out reminders', run: sendClockOutReminders },
   { name: 'face checks that were missed', run: verifyUncheckedPunches },
+  { name: 'deleting old selfies', run: deleteOldSelfies },
 ];
 
 async function runJobs(): Promise<void> {

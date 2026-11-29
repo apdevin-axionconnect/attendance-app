@@ -18,10 +18,22 @@ function requireEnv(name: string): string {
  */
 const DEFAULT_FACE_MATCH_THRESHOLD = 0.363;
 
+const DEFAULT_SELFIE_RETENTION_DAYS = 90;
+
+const authBaseUrl = requireEnv('BETTER_AUTH_URL');
+const isProduction = process.env.NODE_ENV === 'production';
+
+// A public https address means real users. Outside production mode the login
+// rate limiter is off and Expo Go addresses are trusted, so refuse to start
+// rather than run a live system with its guards down.
+if (authBaseUrl.startsWith('https://') && !isProduction) {
+  throw new Error('BETTER_AUTH_URL is an https address, so NODE_ENV must be "production".');
+}
+
 export const config = {
   databaseUrl: requireEnv('DATABASE_URL'),
   authSecret: requireEnv('BETTER_AUTH_SECRET'),
-  authBaseUrl: requireEnv('BETTER_AUTH_URL'),
+  authBaseUrl,
   port: Number(process.env.PORT ?? 3000),
   isDevelopment: process.env.NODE_ENV === 'development',
 
@@ -31,4 +43,7 @@ export const config = {
   faceServiceKey: process.env.FACE_SERVICE_KEY ?? '',
   /** A selfie scoring below this similarity (0 to 1) is flagged as a face mismatch. */
   faceMatchThreshold: Number(process.env.FACE_MATCH_THRESHOLD ?? DEFAULT_FACE_MATCH_THRESHOLD),
+
+  /** Selfies older than this many days are deleted by a background job. */
+  selfieRetentionDays: Number(process.env.SELFIE_RETENTION_DAYS ?? DEFAULT_SELFIE_RETENTION_DAYS),
 };

@@ -9,10 +9,17 @@ Both models are open source, from the OpenCV model zoo:
   - SFace  turns the aligned face into 128 numbers
 """
 
+import os
+import threading
 from pathlib import Path
 
-import cv2
-import numpy as np
+# Refuse to decode an image with more than 40 million pixels. A tiny file can
+# claim enormous dimensions and exhaust the server's memory when opened (a
+# "decompression bomb"). This must be set before OpenCV is imported.
+os.environ.setdefault("OPENCV_IO_MAX_IMAGE_PIXELS", str(40_000_000))
+
+import cv2  # noqa: E402  (imported after the setting above on purpose)
+import numpy as np  # noqa: E402
 
 MODELS_FOLDER = Path(__file__).parent / "models"
 DETECTOR_FILE = MODELS_FOLDER / "face_detection_yunet_2023mar.onnx"
@@ -47,16 +54,20 @@ class FaceEngine:
             str(DETECTOR_FILE), "", (MAX_IMAGE_SIDE, MAX_IMAGE_SIDE), MIN_FACE_CONFIDENCE
         )
         self._recogniser = cv2.FaceRecognizerSF.create(str(RECOGNISER_FILE), "")
+        # The detector keeps the size of the current image inside itself, so two
+        # requests must not use it at the same moment.
+        self._lock = threading.Lock()
 
     def embed(self, image_bytes: bytes) -> list[float]:
         """Returns the embedding of the largest face in a JPEG or PNG image."""
         image = self._decode(image_bytes)
-        face = self._find_largest_face(image)
 
-        # alignCrop rotates and crops the face so the eyes are always in the
-        # same place, which is what the recogniser was trained on.
-        aligned_face = self._recogniser.alignCrop(image, face)
-        embedding = self._recogniser.feature(aligned_face).flatten()
+        with self._lock:
+            face = self._find_largest_face(image)
+            # alignCrop rotates and crops the face so the eyes are always in the
+            # same place, which is what the recogniser was trained on.
+            aligned_face = self._recogniser.alignCrop(image, face)
+            embedding = self._recogniser.feature(aligned_face).flatten()
 
         # Scaled to length 1, so comparing two embeddings is a simple dot product.
         unit_embedding = embedding / np.linalg.norm(embedding)
@@ -64,7 +75,11 @@ class FaceEngine:
 
     def _decode(self, image_bytes: bytes) -> np.ndarray:
         pixels = np.frombuffer(image_bytes, dtype=np.uint8)
-        image = cv2.imdecode(pixels, cv2.IMREAD_COLOR)
+        try:
+            image = cv2.imdecode(pixels, cv2.IMREAD_COLOR)
+        except cv2.error:
+            # Raised for images over the pixel limit set at the top of this file.
+            image = None
         if image is None:
             raise ValueError("The file is not a readable image.")
 

@@ -11,6 +11,7 @@ import hmac
 import os
 
 from fastapi import FastAPI, Header, HTTPException, Request
+from fastapi.concurrency import run_in_threadpool
 
 from face_engine import EMBEDDING_SIZE, MODEL_VERSION, FaceEngine, NoFaceFound
 
@@ -21,7 +22,9 @@ MAX_IMAGE_BYTES = 2 * 1024 * 1024
 # service's address could use it. Set the same value in server/.env.
 SERVICE_KEY = os.environ.get("FACE_SERVICE_KEY", "")
 
-app = FastAPI(title="Attendance face service")
+# The automatic documentation pages are switched off: this service has one
+# caller, the attendance server, and should tell strangers nothing.
+app = FastAPI(title="Attendance face service", docs_url=None, redoc_url=None, openapi_url=None)
 engine = FaceEngine()
 
 
@@ -52,7 +55,9 @@ async def embed(request: Request, x_service_key: str | None = Header(default=Non
         raise HTTPException(status_code=413, detail="The image is too large.")
 
     try:
-        embedding = engine.embed(image_bytes)
+        # Run on a worker thread, so one slow photo does not block /health or
+        # other requests while the model is busy.
+        embedding = await run_in_threadpool(engine.embed, image_bytes)
     except NoFaceFound:
         # 422: the request was understood, but this photo cannot be used.
         raise HTTPException(status_code=422, detail="No face was found in the photo.")

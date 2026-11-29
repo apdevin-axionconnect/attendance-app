@@ -144,11 +144,28 @@ an Android app with the package name `com.attendance.app`, download
 | ------------------------ | --------- | --------------------------------------------------------------- |
 | `npm run typecheck`      | both      | TypeScript type check                                           |
 | `npm run lint`           | `mobile/` | ESLint                                                          |
-| `npm test`               | `mobile/` | Unit tests: state machine, policy engine, sync, distance, CSV, validation |
+| `npm test`               | `mobile/` | Jest: 215 tests of the logic, components and screens            |
+| `npm test`               | `server/` | Jest: 155 tests of input checking and every API route           |
 | `npm run test:policy`    | `server/` | Runs the policy example days through the SQL roll-up on the database |
 | `npm run check:security` | `server/` | Row-level security on every table, private selfies, zero duplicate punches |
 
-The manual two-phone run is in [docs/manual-test-script.md](docs/manual-test-script.md).
+### About the tests
+
+**Mobile** tests need nothing but `npm install`. The phone's parts (camera, GPS, storage, network) are
+replaced by stand-ins, so they test the app's logic and screens, not the hardware.
+
+**Server** tests come in two kinds. The input-checking tests always run. The API tests call the real
+application against a real Postgres database, because the most important rules (row-level security,
+`clock_punch`, the roll-up) live in the database. They run only when `TEST_DATABASE_URL` is set in
+`server/.env`, and skip themselves otherwise.
+
+Use a separate Neon **branch** for `TEST_DATABASE_URL` (Neon console, Branches, create one from
+`production`, and copy its pooled connection string; a branch already has all the tables). The tests
+create accounts and organisations and delete exactly what they created, but a test database should still
+never be the one real people use.
+
+What the tests cannot cover is listed in [docs/manual-test-script.md](docs/manual-test-script.md), the
+two-phone run. The security review and its results are in [docs/security-audit.md](docs/security-audit.md).
 
 ## Screenshots
 
@@ -168,6 +185,8 @@ The manual two-phone run is in [docs/manual-test-script.md](docs/manual-test-scr
 - Only admins change roles or remove people; managers can view and run day-to-day screens.
 - Nobody can change their own role, so an organisation always has an admin.
 - A removed member cannot rejoin with the code; an admin restores them. Removing someone deletes their face data.
-- A punch outside the geofence, with fake GPS, or with a wrong phone clock is **flagged**, never dropped. An admin decides.
+- A punch outside the geofence, with fake GPS, with a wrong phone clock, with no selfie, or that arrives more than 15 minutes late is **flagged**, never dropped. An admin decides.
 - Clocking in or out needs a selfie; breaks do not.
+- A manager cannot approve their own flagged punch or their own leave. An admin can, and every decision records who made it.
+- Selfies are deleted after 90 days (`SELFIE_RETENTION_DAYS`). The punch itself is kept.
 - A punch made with no connection is kept on the phone and sent later, exactly once.

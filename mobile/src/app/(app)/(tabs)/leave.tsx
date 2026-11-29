@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useFocusEffect } from 'expo-router';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { formatLeaveDates, LeaveStatusBadge } from '@/components/leave-status-badge';
@@ -25,6 +26,14 @@ export default function LeaveScreen() {
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [isRefreshing, setIsRefreshing] = useState(false);
+
+  // Opening the tab again (for example by tapping a "Leave approved"
+  // notification) shows the latest decision.
+  useFocusEffect(
+    useCallback(() => {
+      reload();
+    }, [reload]),
+  );
 
   function handleStartDateChange(date: Date) {
     setStartDate(date);

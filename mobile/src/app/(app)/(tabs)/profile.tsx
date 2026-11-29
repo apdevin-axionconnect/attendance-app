@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { Alert, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { FaceVerificationCard } from '@/components/face-verification-card';
@@ -11,6 +11,7 @@ import { Screen } from '@/components/ui/screen';
 import { fetchMyProfile } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
 import { useCurrentMembership } from '@/lib/membership-context';
+import { usePunches } from '@/lib/punches/punches-context';
 import { signOut } from '@/lib/sign-out';
 import { useAsyncData } from '@/lib/use-async-data';
 import { spacing, typography } from '@/theme/tokens';
@@ -19,14 +20,36 @@ export default function ProfileScreen() {
   const { data: session } = authClient.useSession();
   const membership = useCurrentMembership();
   const { data: profile, error, isLoading, reload } = useAsyncData(fetchMyProfile);
+  const { pendingCount, syncNow } = usePunches();
   const [isSigningOut, setIsSigningOut] = useState(false);
 
-  async function handleSignOut() {
+  async function signOutNow() {
     setIsSigningOut(true);
     // Ends the session on the server and removes the token from the phone.
     // The route guard in app/_layout.tsx then shows the sign-in screen.
     await signOut();
     setIsSigningOut(false);
+  }
+
+  async function handleSignOut() {
+    if (pendingCount === 0) {
+      await signOutNow();
+      return;
+    }
+
+    // Punches still on the phone can only be sent while signed in as this
+    // person. One last try first, then the person decides.
+    setIsSigningOut(true);
+    await syncNow();
+    setIsSigningOut(false);
+    Alert.alert(
+      'Some punches are not uploaded yet',
+      'If any are still waiting, they stay on this phone and are sent the next time you sign in here.',
+      [
+        { text: 'Stay signed in', style: 'cancel' },
+        { text: 'Sign out', style: 'destructive', onPress: signOutNow },
+      ],
+    );
   }
 
   return (

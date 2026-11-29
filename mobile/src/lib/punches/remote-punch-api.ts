@@ -1,19 +1,29 @@
-import { request } from '../api';
+import { request } from '../api-client';
 import { uploadJpeg } from '../upload-image';
+import type { PunchServer } from './punch-repository';
+import { deleteSelfie, findSelfie } from './selfie-files';
 import type { PunchDraft, ServerPunch } from './types';
 
 /**
  * The server side of punches: every call here goes over the network.
  * Only the punch repository uses this file; screens never do.
  */
-export class RemotePunchApi {
+export class RemotePunchApi implements PunchServer {
   fetchToday(): Promise<ServerPunch[]> {
     return request('GET', '/api/punches/today');
   }
 
-  /** Safe to repeat: the server keeps the first copy of each selfie. */
-  uploadSelfie(clientEventId: string, selfieUri: string): Promise<void> {
-    return uploadJpeg('PUT', `/api/selfies/${clientEventId}`, selfieUri);
+  /**
+   * Safe to repeat: the server keeps the first copy of each selfie.
+   * Resolves to false, without contacting the server, if the file is gone.
+   */
+  async uploadSelfie(clientEventId: string, selfieFileName: string): Promise<boolean> {
+    const selfieUri = findSelfie(selfieFileName);
+    if (!selfieUri) {
+      return false;
+    }
+    await uploadJpeg('PUT', `/api/selfies/${clientEventId}`, selfieUri);
+    return true;
   }
 
   /** Safe to repeat: the server stores each client_event_id only once. */
@@ -29,5 +39,9 @@ export class RemotePunchApi {
       is_mock: draft.isMock,
       is_offline: isOffline,
     });
+  }
+
+  discardSelfie(selfieFileName: string): void {
+    deleteSelfie(selfieFileName);
   }
 }

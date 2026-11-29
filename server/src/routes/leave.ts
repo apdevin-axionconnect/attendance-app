@@ -9,6 +9,7 @@ import {
   readRequiredChoice,
   readRequiredDateField,
 } from '../http/read-body.ts';
+import { leaveRequestLimit } from '../middleware/rate-limit.ts';
 import { requireSession } from '../middleware/require-session.ts';
 import { rollUpMemberDays } from '../jobs/rollup.ts';
 import { sendPush } from '../notifications/send-push.ts';
@@ -27,7 +28,7 @@ export const leaveRouter = Router();
  * POST /api/leave asks for time off.
  * Body: { start_date: "YYYY-MM-DD", end_date: "YYYY-MM-DD", reason?: string }
  */
-leaveRouter.post('/leave', requireSession, async (req, res) => {
+leaveRouter.post('/leave', requireSession, leaveRequestLimit, async (req, res) => {
   const userId: string = res.locals.userId;
   const startDate = readRequiredDateField(req.body, 'start_date');
   const endDate = readRequiredDateField(req.body, 'end_date');
@@ -112,6 +113,11 @@ leaveRouter.patch('/leave/:leaveId', requireSession, async (req, res) => {
 
   const decided = await withUserContext(userId, async (client) => {
     const me = await requireManager(client, userId);
+    // Leave needs a second person's decision. A manager cannot approve their
+    // own request; an admin (the organisation's owner) can, because there may
+    // be nobody above them, and decided_by records that they did.
+    const mayDecideOwnRequest = me.role === 'admin';
+
     // Only a request that is still pending can be decided.
     const result = await client.query<{
       membership_id: string;
@@ -122,20 +128,21 @@ leaveRouter.patch('/leave/:leaveId', requireSession, async (req, res) => {
       `UPDATE leave_requests l
           SET status = $1, decided_by = $2, decided_at = now()
         WHERE l.id = $3 AND l.org_id = $4 AND l.status = 'pending'
+          AND ($5 OR l.membership_id <> $2)
         RETURNING l.membership_id, l.start_date::text AS start_date, l.end_date::text AS end_date,
                   (SELECT m.user_id FROM memberships m WHERE m.id = l.membership_id) AS staff_user_id`,
-      [decision, me.id, leaveId, me.org_id],
+      [decision, me.id, leaveId, me.org_id, mayDecideOwnRequest],
     );
     if (result.rowCount === 0) {
-      throw new HttpError(404, 'This request was not found or has already been decided.');
+      throw new HttpError(404, 'This request was not found, was already decided, or is your own.');
     }
-    return result.rows[0];
+    return { ...result.rows[0], timezone: me.timezone };
   });
 
   // Approved leave turns "absent" days into "leave" days, so any of those
   // days that were already summarised are recalculated now.
   if (decision === 'approved') {
-    await rollUpMemberDays(decided.membership_id, decided.start_date, decided.end_date);
+    await rollUpMemberDays(decided.membership_id, decided.start_date, decided.end_date, decided.timezone);
   }
 
   void sendPush([decided.staff_user_id], {

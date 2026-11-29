@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { getSessionCookie } from './api';
+import { fetchMyMembership, getSessionCookie } from './api';
 import { API_URL } from './env';
 
-const RECONNECT_AFTER_MS = 3000;
+/** Wait this long before the first reconnect, then twice as long each time, up to the maximum. */
+const FIRST_RECONNECT_DELAY_MS = 3_000;
+const MAX_RECONNECT_DELAY_MS = 30_000;
 
 /** "http://host" -> "ws://host" and "https://host" -> "wss://host". */
 const LIVE_URL = `${API_URL.replace('http', 'ws')}/api/live`;
@@ -18,6 +20,12 @@ const WebSocketWithHeaders = WebSocket as unknown as new (
   protocols: undefined,
   options: { headers: Record<string, string> },
 ) => WebSocket;
+
+/** How long to wait before reconnect number `failedAttempts`: 3 s, 6 s, 12 s ... 30 s. */
+export function reconnectDelayMs(failedAttempts: number): number {
+  const delay = FIRST_RECONNECT_DELAY_MS * 2 ** Math.max(0, failedAttempts - 1);
+  return Math.min(delay, MAX_RECONNECT_DELAY_MS);
+}
 
 /**
  * Keeps a WebSocket open to the server while a screen is on display, and
@@ -43,6 +51,7 @@ export function useLiveUpdates(onChange: () => void): boolean {
     let isScreenOpen = true;
     let socket: WebSocket | null = null;
     let reconnectTimer: ReturnType<typeof setTimeout> | null = null;
+    let failedAttempts = 0;
 
     async function connect() {
       const sessionCookie = await getSessionCookie();
@@ -53,6 +62,7 @@ export function useLiveUpdates(onChange: () => void): boolean {
       socket = new WebSocketWithHeaders(LIVE_URL, undefined, { headers: { Cookie: sessionCookie } });
 
       socket.onopen = () => {
+        failedAttempts = 0;
         setIsLive(true);
         onChangeRef.current();
       };
@@ -61,9 +71,15 @@ export function useLiveUpdates(onChange: () => void): boolean {
       };
       socket.onclose = () => {
         setIsLive(false);
-        if (isScreenOpen) {
-          reconnectTimer = setTimeout(connect, RECONNECT_AFTER_MS);
-        }
+        if (!isScreenOpen) return;
+
+        failedAttempts += 1;
+        // The server may be refusing the connection because the session has
+        // expired or the user is no longer a manager. A WebSocket cannot say
+        // why it closed, so an ordinary request is made: its answer signs
+        // the user out (401) or reloads their role (403) through the usual paths.
+        fetchMyMembership().catch(() => {});
+        reconnectTimer = setTimeout(connect, reconnectDelayMs(failedAttempts));
       };
     }
 

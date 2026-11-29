@@ -30,8 +30,10 @@ async function createThrowawayOrganisation() {
     [TIMEZONE],
   );
   const orgId: string = org.rows[0].id;
+  // Joined well before the test dates: the roll-up skips days before a member joined.
   const membership = await pool.query(
-    `INSERT INTO memberships (org_id, user_id, role) VALUES ($1, $2, 'staff') RETURNING id`,
+    `INSERT INTO memberships (org_id, user_id, role, joined_at)
+     VALUES ($1, $2, 'staff', '2026-01-01') RETURNING id`,
     [orgId, userId],
   );
   const site = await pool.query(

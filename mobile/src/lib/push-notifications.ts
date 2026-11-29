@@ -60,8 +60,13 @@ export async function registerForPushNotifications(): Promise<void> {
     return;
   }
 
-  // The project id is written into app.json by "eas init".
+  // The project id is written into app.json by "eas init". Without it Expo
+  // cannot issue a token, so say so plainly instead of failing silently.
   const projectId = Constants.expoConfig?.extra?.eas?.projectId;
+  if (!projectId) {
+    console.warn('Push notifications are off: run "eas init" so app.json has an EAS project id.');
+    return;
+  }
   const { data: token } = await Notifications.getExpoPushTokenAsync({ projectId });
 
   await request('PUT', '/api/push-token', { token, platform: Platform.OS });
@@ -111,6 +116,9 @@ export async function listenForNotificationTaps(onOpen: (screen: NotificationScr
   const launchResponse = await Notifications.getLastNotificationResponseAsync();
   if (launchResponse) {
     openScreenFrom(launchResponse);
+    // Forget it once handled, so signing in as someone else on this phone
+    // does not open the previous person's notification again.
+    await Notifications.clearLastNotificationResponseAsync();
   }
 
   // The app was already running.

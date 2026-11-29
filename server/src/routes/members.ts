@@ -60,15 +60,17 @@ membersRouter.patch('/members/:membershipId', requireSession, async (req, res) =
     }
     // Nobody can demote or remove themselves, so an organisation can never
     // end up without an admin.
-    if (membershipId === me.id) {
+    // Compared in lower case: Postgres treats the same id in capitals as equal,
+    // so a plain text comparison could be side-stepped.
+    if (membershipId.toLowerCase() === me.id) {
       throw new HttpError(400, "You can't change your own role or remove yourself.");
     }
 
     const result = await client.query(
       `UPDATE memberships
           SET role = COALESCE($1, role), status = COALESCE($2, status)
-        WHERE id = $3 AND org_id = $4`,
-      [newRole, newStatus, membershipId, me.org_id],
+        WHERE id = $3 AND org_id = $4 AND id <> $5`,
+      [newRole, newStatus, membershipId, me.org_id, me.id],
     );
     if (result.rowCount === 0) {
       throw new HttpError(404, 'Member not found.');

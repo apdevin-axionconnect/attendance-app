@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
 import { BackButton } from '@/components/back-button';
@@ -9,11 +9,12 @@ import { RoleBadge } from '@/components/role-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ErrorBanner } from '@/components/ui/error-banner';
 import { LoadState } from '@/components/ui/load-state';
 import { Screen } from '@/components/ui/screen';
 import { ScreenTitle } from '@/components/ui/screen-title';
-import { fetchMembers, type Member } from '@/lib/api';
-import { useCurrentMembership } from '@/lib/membership-context';
+import { fetchMembers, type Member, rotateInviteCode } from '@/lib/api';
+import { useCurrentMembership, useMembership } from '@/lib/membership-context';
 import { useAsyncData } from '@/lib/use-async-data';
 import { colors, MIN_TOUCH_SIZE, spacing, typography } from '@/theme/tokens';
 
@@ -23,6 +24,9 @@ export default function TeamScreen() {
   const { data: members, error, isLoading, reload } = useAsyncData(fetchMembers);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [selectedMember, setSelectedMember] = useState<Member | null>(null);
+  const { reloadMembership } = useMembership();
+  const [isChangingCode, setIsChangingCode] = useState(false);
+  const [codeError, setCodeError] = useState<string | null>(null);
 
   // Only admins may change members; managers can look but not edit.
   const canEditMembers = membership.role === 'admin';
@@ -31,6 +35,30 @@ export default function TeamScreen() {
     setIsRefreshing(true);
     await reload();
     setIsRefreshing(false);
+  }
+
+  async function changeCode() {
+    setIsChangingCode(true);
+    setCodeError(null);
+    try {
+      await rotateInviteCode();
+      // The code is part of the membership, so reloading that shows the new one.
+      await reloadMembership();
+    } catch (failure) {
+      setCodeError(failure instanceof Error ? failure.message : 'Could not change the code.');
+    }
+    setIsChangingCode(false);
+  }
+
+  function confirmNewCode() {
+    Alert.alert(
+      'Replace the invite code?',
+      'The current code stops working at once. Do this after removing someone who knows it.',
+      [
+        { text: 'Cancel', style: 'cancel' },
+        { text: 'Replace', style: 'destructive', onPress: changeCode },
+      ],
+    );
   }
 
   function handleShareCode() {
@@ -50,7 +78,11 @@ export default function TeamScreen() {
           {membership.invite_code}
         </Text>
         <Text style={typography.bodyMuted}>Staff enter this code after signing up to join your organisation.</Text>
+        <ErrorBanner message={codeError} />
         <Button label="Share code" onPress={handleShareCode} />
+        {canEditMembers && (
+          <Button label="Replace with a new code" variant="secondary" onPress={confirmNewCode} loading={isChangingCode} />
+        )}
       </Card>
 
       <Text style={typography.heading}>Members{members ? ` (${members.length})` : ''}</Text>

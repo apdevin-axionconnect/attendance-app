@@ -70,7 +70,16 @@ sitesRouter.post('/sites', requireSession, async (req, res) => {
        RETURNING id, name, latitude, longitude, radius_m, is_active`,
       [me.org_id, name, latitude, longitude, radius],
     );
-    return result.rows[0];
+    const newSite = result.rows[0];
+
+    // Whoever creates a site is standing at it, so they are assigned to it
+    // straight away. Without this a new admin would see "no site assigned"
+    // on their own Home screen right after adding one.
+    await client.query('INSERT INTO site_assignments (site_id, membership_id) VALUES ($1, $2)', [
+      newSite.id,
+      me.id,
+    ]);
+    return newSite;
   });
 
   res.status(201).json(site);

@@ -15,8 +15,17 @@ import { PunchesProvider } from '@/lib/punches/punches-context';
  *     the screens opened from them
  */
 export default function AppLayout() {
+  const { data: session } = authClient.useSession();
+
+  // The guard in app/_layout.tsx only shows this layout to signed-in users,
+  // so this is only ever true for an instant while signing out.
+  if (!session) {
+    return null;
+  }
+
   return (
     <MembershipProvider
+      userId={session.user.id}
       loadingView={
         <Screen>
           <LoadState isLoading error={null} onRetry={doNothing} />
@@ -27,13 +36,12 @@ export default function AppLayout() {
           <LoadState isLoading={false} error={message} onRetry={retry} />
         </Screen>
       )}>
-      <AppScreens />
+      <AppScreens userId={session.user.id} />
     </MembershipProvider>
   );
 }
 
-function AppScreens() {
-  const { data: session } = authClient.useSession();
+function AppScreens({ userId }: { userId: string }) {
   const { membership } = useMembership();
   const hasOrganisation = membership !== null;
 
@@ -66,9 +74,9 @@ function AppScreens() {
 
   // Punches only exist inside an organisation, so the punch queue and its
   // sync worker run only for members.
-  if (session && hasOrganisation) {
+  if (hasOrganisation) {
     return (
-      <PunchesProvider userId={session.user.id}>
+      <PunchesProvider userId={userId}>
         <PushSetup />
         {screens}
       </PunchesProvider>

@@ -52,3 +52,16 @@ export function formatMonth(monthKey: string): string {
   const [year, month] = monthKey.split('-').map(Number);
   return new Date(year, month - 1, 1).toLocaleDateString([], { month: 'long', year: 'numeric' });
 }
+
+/**
+ * Turns a calendar date written "YYYY-MM-DD" into a Date at midnight on the
+ * phone's own clock.
+ *
+ * new Date("2026-12-01") would not do: JavaScript reads that form as
+ * midnight in UTC, which is still the 30th of November for a phone west of
+ * Greenwich, so the wrong day would be shown.
+ */
+export function parseCalendarDate(isoDate: string): Date {
+  const [year, month, day] = isoDate.split('-').map(Number);
+  return new Date(year, month - 1, day);
+}

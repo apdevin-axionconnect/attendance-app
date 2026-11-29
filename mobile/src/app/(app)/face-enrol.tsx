@@ -10,7 +10,7 @@ import { Card } from '@/components/ui/card';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { Screen } from '@/components/ui/screen';
 import { ScreenTitle } from '@/components/ui/screen-title';
-import { deleteSelfie, saveCompressedSelfie } from '@/lib/punches/selfie-files';
+import { deleteSelfie, findSelfie, saveCompressedSelfie } from '@/lib/punches/selfie-files';
 import { uploadJpeg } from '@/lib/upload-image';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
@@ -39,10 +39,14 @@ export default function FaceEnrolScreen() {
     setIsSaving(true);
     setSaveError(null);
 
-    let photoUri: string | null = null;
+    let photoFileName: string | null = null;
     try {
       const photo = await cameraRef.current.takePictureAsync({ quality: 0.8 });
-      photoUri = await saveCompressedSelfie(photo.uri, Crypto.randomUUID());
+      photoFileName = await saveCompressedSelfie(photo.uri, Crypto.randomUUID());
+      const photoUri = findSelfie(photoFileName);
+      if (!photoUri) {
+        throw new Error('The photo could not be saved. Please try again.');
+      }
       // "consent=yes" records that the person agreed on the screen before this one.
       await uploadJpeg('POST', '/api/face/enrol?consent=yes', photoUri);
       router.back();
@@ -51,8 +55,8 @@ export default function FaceEnrolScreen() {
       setIsSaving(false);
     } finally {
       // The enrolment photo is never kept, on the phone or on the server.
-      if (photoUri) {
-        deleteSelfie(photoUri);
+      if (photoFileName) {
+        deleteSelfie(photoFileName);
       }
     }
   }

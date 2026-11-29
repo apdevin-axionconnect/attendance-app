@@ -7,7 +7,7 @@ import { readOptionalDate, readPathParam, readRequiredChoice } from '../http/rea
 import { requireSession } from '../middleware/require-session.ts';
 import { rollUpAroundPunch } from '../jobs/rollup.ts';
 import { publishPunchChanged } from '../realtime/punch-events.ts';
-import { PUNCH_COLUMNS } from './punches.ts';
+import { OPEN_SESSION_CARRY_OVER, PUNCH_COLUMNS } from './punches.ts';
 
 const REVIEW_DECISIONS = ['accepted', 'rejected'] as const;
 
@@ -37,33 +37,44 @@ boardRouter.get('/board', requireSession, async (_req, res) => {
       full_name: string;
       last_punch_type: string | null;
       last_punch_at: string | null;
+      is_today: boolean | null;
     }>(
+      // The latest punch from today, or from last night if it is recent.
+      // Without the second part, a night-shift worker who clocked in at
+      // 22:00 would show as "not arrived" one minute after midnight.
       `SELECT m.id AS membership_id, p.full_name,
-              latest.type AS last_punch_type, latest.punched_at AS last_punch_at
+              latest.type AS last_punch_type, latest.punched_at AS last_punch_at, latest.is_today
          FROM memberships m
          JOIN profiles p ON p.id = m.user_id
          LEFT JOIN LATERAL (
-              SELECT x.type, x.punched_at
+              SELECT x.type, x.punched_at,
+                     (x.punched_at AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date AS is_today
                 FROM punches x
                WHERE x.membership_id = m.id
                  AND x.status <> 'rejected'
-                 AND (x.punched_at AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date
+                 AND ((x.punched_at AT TIME ZONE $2)::date = (now() AT TIME ZONE $2)::date
+                      OR x.punched_at >= now() - $3::interval)
                ORDER BY x.punched_at DESC
                LIMIT 1
          ) latest ON true
         WHERE m.org_id = $1 AND m.status = 'active'
         ORDER BY p.full_name`,
-      [me.org_id, me.timezone],
+      [me.org_id, me.timezone, OPEN_SESSION_CARRY_OVER],
     );
     return result.rows;
   });
 
-  const board = rows.map((row) => ({
-    membership_id: row.membership_id,
-    full_name: row.full_name,
-    state: row.last_punch_type ? STATE_AFTER_PUNCH[row.last_punch_type] : 'not_arrived',
-    since: row.last_punch_at,
-  }));
+  const board = rows.map((row) => {
+    // A clock-out from yesterday evening says nothing about today.
+    const isFinishedYesterday = row.is_today === false && row.last_punch_type === 'out';
+    const hasRelevantPunch = row.last_punch_type !== null && !isFinishedYesterday;
+    return {
+      membership_id: row.membership_id,
+      full_name: row.full_name,
+      state: hasRelevantPunch ? STATE_AFTER_PUNCH[row.last_punch_type as string] : 'not_arrived',
+      since: hasRelevantPunch ? row.last_punch_at : null,
+    };
+  });
   res.json(board);
 });
 
@@ -74,8 +85,10 @@ boardRouter.get('/punches/flagged', requireSession, async (_req, res) => {
   const flagged = await withUserContext(userId, async (client) => {
     const me = await requireManager(client, userId);
     const result = await client.query(
-      `SELECT x.id, x.type, x.flag_reason, x.punched_at, x.distance_m, x.is_offline, x.face_score,
-              x.selfie_path IS NOT NULL AS has_selfie,
+      // server_time is included so the reviewer can see how long an offline
+      // punch took to arrive, next to the time the phone claims.
+      `SELECT x.id, x.type, x.flag_reason, x.punched_at, x.server_time, x.distance_m, x.is_offline,
+              x.face_score, x.selfie_path IS NOT NULL AS has_selfie,
               p.full_name, s.name AS site_name, s.radius_m
          FROM punches x
          JOIN memberships m ON m.id = x.membership_id
@@ -102,16 +115,24 @@ boardRouter.patch('/punches/:punchId/review', requireSession, async (req, res) =
 
   const reviewed = await withUserContext(userId, async (client) => {
     const me = await requireManager(client, userId);
+    // A review needs a second person. A manager cannot clear their own
+    // flagged punch; an admin (the organisation's owner) can, because there
+    // may be nobody above them, and the audit columns record that they did.
+    const mayReviewOwnPunch = me.role === 'admin';
+
     // Only a punch that is still flagged can be decided, so two admins
-    // tapping at the same moment cannot overwrite each other.
+    // tapping at the same moment cannot overwrite each other. reviewed_by
+    // and reviewed_at keep a record of who decided and when.
     const result = await client.query<{ membership_id: string; work_date: string }>(
-      `UPDATE punches SET status = $1
+      `UPDATE punches
+          SET status = $1, reviewed_by = $5, reviewed_at = now()
         WHERE id = $2 AND org_id = $3 AND status = 'flagged'
+          AND ($6 OR membership_id <> $5)
         RETURNING membership_id, (punched_at AT TIME ZONE $4)::date::text AS work_date`,
-      [decision, punchId, me.org_id, me.timezone],
+      [decision, punchId, me.org_id, me.timezone, me.id, mayReviewOwnPunch],
     );
     if (result.rowCount === 0) {
-      throw new HttpError(404, 'This punch was not found or has already been reviewed.');
+      throw new HttpError(404, 'This punch was not found, was already reviewed, or is your own.');
     }
     return { orgId: me.org_id, ...result.rows[0] };
   });

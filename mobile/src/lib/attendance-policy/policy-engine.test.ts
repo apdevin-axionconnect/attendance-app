@@ -1,8 +1,5 @@
-// Run with: npm test
-import assert from 'node:assert/strict';
-import { test } from 'node:test';
-
 import { EXAMPLE_DAYS, type ExampleDay } from './example-days.ts';
+import { measureDay } from './measure-day.ts';
 import { summariseDay } from './policy-engine.ts';
 import { AbsentRule, PresentRule } from './status-rules.ts';
 import { createShift, type DayInput, toMinutes } from './types.ts';
@@ -16,34 +13,104 @@ function toDayInput(example: ExampleDay): DayInput {
       type: punch.type,
       minute: toMinutes(punch.time) + (punch.nextDay ? MINUTES_PER_DAY : 0),
     })),
-    shift: example.shift
-      ? createShift(example.shift.start, example.shift.end, example.shift.graceMinutes)
-      : null,
+    shift: example.shift ? createShift(example.shift.start, example.shift.end, example.shift.graceMinutes) : null,
     isOnApprovedLeave: example.isOnApprovedLeave ?? false,
   };
 }
 
-for (const example of EXAMPLE_DAYS) {
-  test(`policy: ${example.name}`, () => {
+/**
+ * The same example days are also run through the SQL roll-up on the real
+ * database (npm run test:policy in server/), so the two implementations of
+ * the policy are proven to agree.
+ */
+describe('the attendance policy engine', () => {
+  test.each(EXAMPLE_DAYS)('$name', (example) => {
     const summary = summariseDay(toDayInput(example));
-    assert.deepEqual(
-      {
-        status: summary.status,
-        workedMinutes: summary.workedMinutes,
-        overtimeMinutes: summary.overtimeMinutes,
-      },
-      example.expected,
-    );
-  });
-}
 
-test('an overnight shift ends after minute 1440', () => {
-  assert.deepEqual(createShift('22:00', '06:00', 10), { startMinute: 1320, endMinute: 1800, graceMinutes: 10 });
+    expect({
+      status: summary.status,
+      workedMinutes: summary.workedMinutes,
+      overtimeMinutes: summary.overtimeMinutes,
+    }).toEqual(example.expected);
+  });
+
+  test('the first clock-in and last clock-out of the day are reported', () => {
+    const summary = summariseDay({
+      punches: [
+        { type: 'in', minute: toMinutes('09:00') },
+        { type: 'out', minute: toMinutes('12:00') },
+        { type: 'in', minute: toMinutes('13:00') },
+        { type: 'out', minute: toMinutes('17:30') },
+      ],
+      shift: null,
+      isOnApprovedLeave: false,
+    });
+
+    expect(summary.firstInMinute).toBe(toMinutes('09:00'));
+    expect(summary.lastOutMinute).toBe(toMinutes('17:30'));
+  });
+
+  test('punches that make no sense in order are skipped, not counted', () => {
+    const facts = measureDay({
+      punches: [
+        { type: 'out', minute: toMinutes('08:00') }, // clock-out before any clock-in
+        { type: 'in', minute: toMinutes('09:00') },
+        { type: 'in', minute: toMinutes('09:30') }, // second clock-in in a row
+        { type: 'break_end', minute: toMinutes('10:00') }, // break end with no break
+        { type: 'out', minute: toMinutes('11:00') },
+      ],
+      shift: null,
+      isOnApprovedLeave: false,
+    });
+
+    expect(facts.workedMinutes).toBe(120);
+  });
+
+  test('clocking out during a break ends the break at the clock-out', () => {
+    const facts = measureDay({
+      punches: [
+        { type: 'in', minute: toMinutes('09:00') },
+        { type: 'break_start', minute: toMinutes('12:00') },
+        { type: 'out', minute: toMinutes('13:00') },
+      ],
+      shift: null,
+      isOnApprovedLeave: false,
+    });
+
+    expect(facts.workedMinutes).toBe(180);
+  });
+
+  test('approved leave does not override a day the person actually worked', () => {
+    const summary = summariseDay({
+      punches: [
+        { type: 'in', minute: toMinutes('09:00') },
+        { type: 'out', minute: toMinutes('17:00') },
+      ],
+      shift: createShift('09:00', '17:00', 10),
+      isOnApprovedLeave: true,
+    });
+
+    expect(summary.status).toBe('present');
+  });
 });
 
-test('the list of rules can be swapped (strategy pattern)', () => {
-  // A company that does not track lateness or half days uses only two rules.
-  const lenientRules = [new AbsentRule(), new PresentRule()];
-  const lateDay = toDayInput(EXAMPLE_DAYS.find((example) => example.name === 'late beyond grace') as ExampleDay);
-  assert.equal(summariseDay(lateDay, lenientRules).status, 'present');
+describe('shifts', () => {
+  test('an overnight shift ends after minute 1440', () => {
+    expect(createShift('22:00', '06:00', 10)).toEqual({ startMinute: 1320, endMinute: 1800, graceMinutes: 10 });
+  });
+
+  test('a day shift ends on the same day', () => {
+    expect(createShift('09:00', '17:00', 5)).toEqual({ startMinute: 540, endMinute: 1020, graceMinutes: 5 });
+  });
+});
+
+describe('the strategy pattern', () => {
+  test('the list of rules can be swapped without touching the engine', () => {
+    // A company that does not track lateness or half days uses only two rules.
+    const lenientRules = [new AbsentRule(), new PresentRule()];
+    const lateDay = toDayInput(EXAMPLE_DAYS.find((example) => example.name === 'late beyond grace') as ExampleDay);
+
+    expect(summariseDay(lateDay).status).toBe('late');
+    expect(summariseDay(lateDay, lenientRules).status).toBe('present');
+  });
 });

@@ -41,11 +41,15 @@ export default function RootLayout() {
   const { data: session, isPending } = authClient.useSession();
   const isSignedIn = Boolean(session);
 
+  // Hidden once we know either way. A session saved on the phone is known at
+  // once, even while the check with the server is still running, so someone
+  // on a dead connection is not left staring at the splash screen.
+  const isSessionKnown = !isPending || isSignedIn;
   useEffect(() => {
-    if (!isPending) {
+    if (isSessionKnown) {
       SplashScreen.hideAsync();
     }
-  }, [isPending]);
+  }, [isSessionKnown]);
 
   // The Stack stays mounted while a session check is pending. Unmounting it
   // would throw away whatever the user has typed into a form.

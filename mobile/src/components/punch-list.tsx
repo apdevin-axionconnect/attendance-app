@@ -20,6 +20,7 @@ const STATUS_BADGES: Record<PunchView['status'], { label: string; tone: BadgeTon
   flagged: { label: 'Flagged', tone: 'warning' },
   rejected: { label: 'Rejected', tone: 'danger' },
   pending: { label: 'Waiting to sync', tone: 'neutral' },
+  refused: { label: 'Not accepted', tone: 'danger' },
 };
 
 type PunchListProps = {

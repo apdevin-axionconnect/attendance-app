@@ -48,7 +48,7 @@ export default function JoinOrganisationScreen() {
           Join with a code
         </Text>
         <Text style={typography.bodyMuted}>
-          Ask your admin for the invite code. They can find it on their Team tab.
+          Ask your admin for the invite code. They can find it under Manage, then Team.
         </Text>
       </View>
 

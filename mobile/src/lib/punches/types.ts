@@ -30,8 +30,12 @@ export type PunchDraft = {
   longitude: number;
   accuracyM: number | null;
   isMock: boolean;
-  /** Location of the selfie file on the phone, or null for punches without one. */
-  selfieUri: string | null;
+  /**
+   * Name of the selfie file in the app's selfies folder, or null for punches
+   * without one. Only the name is kept: the folder's full path can change
+   * when the app is updated, and a saved full path would then point nowhere.
+   */
+  selfieFileName: string | null;
 };
 
 /** A punch waiting in the phone's queue to reach the server. */
@@ -40,6 +44,12 @@ export type PendingPunch = PunchDraft & {
   lastError: string | null;
   /** When sync was last tried, as an ISO string, or null if never. */
   lastAttemptAt: string | null;
+  /**
+   * Set when the server gave a final "no" (for example the person is no
+   * longer assigned to the site). Such a punch is never sent again; it is
+   * shown once so the person knows, and does not count as worked time.
+   */
+  refusedReason: string | null;
 };
 
 /** One row of the Today list: either a server punch or one still waiting to sync. */
@@ -47,9 +57,10 @@ export type PunchView = {
   clientEventId: string;
   type: PunchType;
   time: string;
-  status: PunchStatus | 'pending';
+  /** 'pending' is still on the phone; 'refused' was turned down by the server for good. */
+  status: PunchStatus | 'pending' | 'refused';
   flagReason: string | null;
-  /** Why the last sync attempt failed, for pending punches. */
+  /** Why the last sync attempt failed, or why the server refused the punch. */
   syncError: string | null;
 };
 

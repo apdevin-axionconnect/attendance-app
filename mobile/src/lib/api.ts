@@ -1,10 +1,14 @@
-import { authClient } from './auth-client';
+/**
+ * Every call the app makes to the server, as named functions with typed
+ * answers. Screens import from here and never build a URL themselves.
+ * The sending itself (timeouts, errors, the session) is in api-client.ts.
+ */
+import { request } from './api-client';
 import { API_URL } from './env';
 import type { PunchType, ServerPunch } from './punches/types';
 import type { MemberRole, MemberStatus } from './roles';
 
-const HTTP_UNAUTHORIZED = 401;
-const REQUEST_TIMEOUT_MS = 15_000;
+export { ApiError, getSessionCookie, NetworkError, onForbidden, request } from './api-client';
 
 export type Profile = {
   id: string;
@@ -32,70 +36,6 @@ export type Member = {
   joined_at: string;
 };
 
-/**
- * Thrown when the server could not be reached at all. The sync worker
- * checks for it: with no connection there is no point trying the next item.
- */
-export class NetworkError extends Error {
-  constructor() {
-    super("Can't reach the server. Check your internet connection and try again.");
-  }
-}
-
-/** The session cookie to attach to a request that does not go through request(). */
-export function getSessionCookie(): Promise<string> {
-  return authClient.getCookie();
-}
-
-/**
- * Sends one request to our API as the signed-in user and returns the JSON
- * answer. Screens never call fetch directly; they use the named functions
- * at the bottom of this file.
- *
- * If the server says the session is no longer valid (expired or revoked),
- * we sign out locally, and the route guard in app/_layout.tsx sends the
- * user back to the sign-in screen.
- */
-export async function request<T>(
-  method: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE',
-  path: string,
-  body?: object,
-): Promise<T> {
-  const sessionCookie = await authClient.getCookie();
-
-  // Give up on a request that hangs, so a weak connection cannot freeze a screen.
-  const timeout = new AbortController();
-  const timer = setTimeout(() => timeout.abort(), REQUEST_TIMEOUT_MS);
-
-  let response: Response;
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      headers: { Cookie: sessionCookie, 'Content-Type': 'application/json' },
-      body: body ? JSON.stringify(body) : undefined,
-      // We attach the session ourselves, so the platform must not add its own cookies.
-      credentials: 'omit',
-      signal: timeout.signal,
-    });
-  } catch {
-    throw new NetworkError();
-  } finally {
-    clearTimeout(timer);
-  }
-
-  if (response.status === HTTP_UNAUTHORIZED) {
-    await authClient.signOut();
-    throw new Error('Your session has expired. Please sign in again.');
-  }
-
-  const answer = await response.json();
-  if (!response.ok) {
-    // The server writes its error messages for the user (see HttpError on the server).
-    throw new Error(answer.message ?? 'Something went wrong. Please try again.');
-  }
-  return answer;
-}
-
 export function fetchMyProfile(): Promise<Profile> {
   return request('GET', '/api/me');
 }
@@ -105,8 +45,17 @@ export function fetchMyMembership(): Promise<Membership | null> {
   return request('GET', '/api/membership');
 }
 
-export function createOrganisation(name: string): Promise<void> {
-  return request('POST', '/api/organisations', { name });
+/**
+ * The timezone is the phone's own, such as "Asia/Kolkata". The server uses
+ * it to decide what "today" means for this organisation.
+ */
+export function createOrganisation(name: string, timezone: string): Promise<void> {
+  return request('POST', '/api/organisations', { name, timezone });
+}
+
+/** Replaces the invite code, so the old one stops working. Admins only. */
+export function rotateInviteCode(): Promise<{ invite_code: string }> {
+  return request('POST', '/api/organisations/invite-code');
 }
 
 export function joinOrganisation(code: string): Promise<void> {
@@ -197,6 +146,8 @@ export type FlaggedPunch = {
   type: PunchType;
   flag_reason: string | null;
   punched_at: string;
+  /** When the punch reached the server. Later than punched_at for an offline punch. */
+  server_time: string;
   distance_m: number | null;
   is_offline: boolean;
   face_score: number | null;

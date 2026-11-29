@@ -12,6 +12,7 @@ const LIVE_PATH = '/api/live';
 const PUNCHES_CHANGED_MESSAGE = JSON.stringify({ type: 'punches_changed' });
 /** A regular ping keeps the connection open through mobile networks and reveals dead ones. */
 const PING_EVERY_MS = 30_000;
+const MAX_INCOMING_MESSAGE_BYTES = 1024;
 
 /**
  * Live updates for the admin board (Exercise 6), over a WebSocket.
@@ -26,9 +27,14 @@ const PING_EVERY_MS = 30_000;
  * when it reconnects.
  */
 export function attachLiveUpdates(server: Server): void {
-  const webSocketServer = new WebSocketServer({ noServer: true });
+  // The phone never needs to send anything, so large incoming messages are refused.
+  const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: MAX_INCOMING_MESSAGE_BYTES });
 
   server.on('upgrade', async (request, socket, head) => {
+    // A client may drop the connection while we are still checking who it
+    // is. Without a listener, that error would crash the whole server.
+    socket.on('error', () => socket.destroy());
+
     if (request.url !== LIVE_PATH) {
       socket.destroy();
       return;

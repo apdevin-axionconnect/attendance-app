@@ -20,20 +20,27 @@ function selfieFolder(): Directory {
 
 /**
  * Shrinks a camera photo and stores it for the given punch.
- * Returns the location of the stored file.
+ * Returns the stored file's name (not its full path, which can change
+ * when the app is updated).
  */
 export async function saveCompressedSelfie(photoUri: string, clientEventId: string): Promise<string> {
   const resized = await ImageManipulator.manipulate(photoUri).resize({ width: SELFIE_WIDTH_PX }).renderAsync();
   const compressed = await resized.saveAsync({ compress: SELFIE_JPEG_QUALITY, format: SaveFormat.JPEG });
 
-  const storedFile = new File(selfieFolder(), `${clientEventId}.jpg`);
-  new File(compressed.uri).copy(storedFile);
-  return storedFile.uri;
+  const fileName = `${clientEventId}.jpg`;
+  new File(compressed.uri).copy(new File(selfieFolder(), fileName));
+  return fileName;
+}
+
+/** Where a stored selfie is right now, or null if the file is no longer on the phone. */
+export function findSelfie(fileName: string): string | null {
+  const file = new File(selfieFolder(), fileName);
+  return file.exists ? file.uri : null;
 }
 
 /** Called after a successful upload. A file that is already gone is not an error. */
-export function deleteSelfie(selfieUri: string): void {
-  const file = new File(selfieUri);
+export function deleteSelfie(fileName: string): void {
+  const file = new File(selfieFolder(), fileName);
   if (file.exists) {
     file.delete();
   }

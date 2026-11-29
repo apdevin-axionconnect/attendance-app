@@ -2,11 +2,19 @@ import { config } from '../config.ts';
 
 const REQUEST_TIMEOUT_MS = 10_000;
 const HTTP_UNPROCESSABLE = 422;
+const HTTP_BAD_REQUEST = 400;
 
 /** The photo was readable, but the model found no face in it. */
 export class NoFaceFoundError extends Error {
   constructor() {
     super('No face was found in the photo.');
+  }
+}
+
+/** The face service could not read the file as an image at all. */
+export class UnreadableImageError extends Error {
+  constructor() {
+    super('The photo could not be read as an image.');
   }
 }
 
@@ -52,6 +60,11 @@ export async function embedFace(image: Buffer): Promise<FaceEmbedding> {
 
   if (response.status === HTTP_UNPROCESSABLE) {
     throw new NoFaceFoundError();
+  }
+  if (response.status === HTTP_BAD_REQUEST) {
+    // The service is up and has given its verdict on this file. Treating it
+    // as an outage would leave the punch waiting, unchecked, for ever.
+    throw new UnreadableImageError();
   }
   if (!response.ok) {
     throw new FaceServiceUnavailableError();

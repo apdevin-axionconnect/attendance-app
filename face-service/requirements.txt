@@ -1,4 +1,6 @@
-opencv-python-headless>=4.10
-numpy
-fastapi
-uvicorn[standard]
+# Exact versions, so every install runs the same code that was tested.
+# To upgrade: change a version here, reinstall, and run the app's face checks again.
+opencv-python-headless==5.1.0.95
+numpy==2.5.5
+fastapi==0.165.0
+uvicorn[standard]==0.55.0

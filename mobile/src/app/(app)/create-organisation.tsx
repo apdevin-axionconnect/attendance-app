@@ -32,7 +32,9 @@ export default function CreateOrganisationScreen() {
     setIsSubmitting(true);
     try {
       if (!isCreated) {
-        await createOrganisation(name.trim());
+        // The phone's own timezone, such as "Asia/Kolkata". The server uses it to
+        // decide what "today" means for this organisation.
+        await createOrganisation(name.trim(), Intl.DateTimeFormat().resolvedOptions().timeZone);
         setIsCreated(true);
       }
       // The user is now an admin. Reloading the membership makes the guard
@@ -53,7 +55,7 @@ export default function CreateOrganisationScreen() {
           Create an organisation
         </Text>
         <Text style={typography.bodyMuted}>
-          You will be its admin. Next you get an invite code to share with your team.
+          You will be its admin. Next you add your first site, then invite your team from Manage.
         </Text>
       </View>
 

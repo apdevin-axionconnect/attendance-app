@@ -1,7 +1,13 @@
 import { config } from '../config.ts';
 import { pool } from '../db/pool.ts';
 import { publishPunchChanged } from '../realtime/punch-events.ts';
-import { embedFace, FaceServiceUnavailableError, isFaceServiceConfigured, NoFaceFoundError } from './face-service-client.ts';
+import {
+  embedFace,
+  FaceServiceUnavailableError,
+  isFaceServiceConfigured,
+  NoFaceFoundError,
+  UnreadableImageError,
+} from './face-service-client.ts';
 
 /** Punches older than this are no longer worth scoring. */
 const RETRY_WINDOW = '7 days';
@@ -52,6 +58,8 @@ export async function verifyPunchFace(punchId: string): Promise<boolean> {
   } catch (error) {
     if (error instanceof NoFaceFoundError) {
       await flagPunch(punchId, 'no face in selfie');
+    } else if (error instanceof UnreadableImageError) {
+      await flagPunch(punchId, 'unreadable selfie');
     } else if (error instanceof FaceServiceUnavailableError) {
       return false; // left unchecked on purpose, so the retry job finds it
     } else {

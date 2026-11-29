@@ -30,17 +30,21 @@ const UPDATE_EVERY_METRES = 2;
  */
 export function useLiveLocation(): { location: LiveLocation; retry: () => void } {
   const [location, setLocation] = useState<LiveLocation>({ status: 'loading' });
-  // Increasing this number restarts the effect below.
-  const [attempt, setAttempt] = useState(0);
+  // A new attempt object restarts the effect below. mayAsk says whether this
+  // attempt is allowed to show the phone's permission prompt.
+  const [attempt, setAttempt] = useState({ mayAsk: true });
 
-  const retry = useCallback(() => setAttempt((current) => current + 1), []);
+  /** The user tapped a button, so showing the permission prompt is expected. */
+  const retry = useCallback(() => setAttempt({ mayAsk: true }), []);
 
   useEffect(() => {
     let isCurrent = true;
     let watcher: Location.LocationSubscription | null = null;
 
     async function startWatching() {
-      const permission = await Location.requestForegroundPermissionsAsync();
+      const permission = attempt.mayAsk
+        ? await Location.requestForegroundPermissionsAsync()
+        : await Location.getForegroundPermissionsAsync();
       if (!isCurrent) return;
       if (!permission.granted) {
         setLocation({ status: 'permission-denied', canAskAgain: permission.canAskAgain });
@@ -91,15 +95,18 @@ export function useLiveLocation(): { location: LiveLocation; retry: () => void }
     };
   }, [attempt]);
 
-  // The user may have changed a setting while the app was in the background.
+  // The user may have changed a setting while the app was in the background,
+  // so the position is checked again on return. This check never shows the
+  // permission prompt: closing that prompt also counts as "returning to the
+  // app", and asking again each time would trap the user in a loop of prompts.
   useEffect(() => {
     const subscription = AppState.addEventListener('change', (appState) => {
       if (appState === 'active') {
-        retry();
+        setAttempt({ mayAsk: false });
       }
     });
     return () => subscription.remove();
-  }, [retry]);
+  }, []);
 
   return { location, retry };
 }

@@ -1,7 +1,8 @@
+import * as Network from 'expo-network';
 import { createContext, type ReactNode, useCallback, useContext, useEffect } from 'react';
 import { AppState } from 'react-native';
 
-import { fetchMyMembership, type Membership } from './api';
+import { fetchMyMembership, type Membership, onForbidden } from './api';
 import { useAsyncData } from './use-async-data';
 
 type MembershipState = {
@@ -17,30 +18,55 @@ type MembershipState = {
 const MembershipContext = createContext<MembershipState | null>(null);
 
 type MembershipProviderProps = {
+  /** The signed-in user. Their membership is saved on the phone under this id. */
+  userId: string;
   /** Shown while the membership is loading for the first time. */
   loadingView: ReactNode;
-  /** Builds the view shown when the membership could not be loaded. */
+  /** Builds the view shown when the membership could not be loaded and none is saved. */
   renderError: (message: string, retry: () => void) => ReactNode;
   children: ReactNode;
 };
 
 /**
- * Loads the signed-in user's membership once and shares it with every
- * screen below. This is the "role in app state" from Exercise 2: screens
- * read it with useMembership() instead of each asking the server.
+ * Loads the signed-in user's membership and shares it with every screen
+ * below. This is the "role in app state" from Exercise 2: screens read it
+ * with useMembership() instead of each asking the server.
+ *
+ * The last answer is saved on the phone. If the app is opened with no
+ * connection, that saved copy is used, so the person can still reach Home
+ * and clock in offline. The error screen appears only when there is no
+ * connection AND nothing saved (a first launch with no network).
+ *
+ * The membership is checked again whenever something suggests it may have
+ * changed: the app returns to the foreground, the network comes back, or
+ * the server refuses a request (403), which is what happens when an admin
+ * changes this user's role or removes them.
  */
-export function MembershipProvider({ loadingView, renderError, children }: MembershipProviderProps) {
-  const { data, error, isLoading, reload } = useAsyncData(fetchMyMembership);
+export function MembershipProvider({ userId, loadingView, renderError, children }: MembershipProviderProps) {
+  const { data, error, isLoading, reload } = useAsyncData(fetchMyMembership, {
+    cacheKey: `membership:${userId}`,
+  });
 
-  // An admin can change this user's role or remove them at any time, so the
-  // membership is checked again whenever the app comes back to the foreground.
   useEffect(() => {
-    const subscription = AppState.addEventListener('change', (appState) => {
+    const appStateSubscription = AppState.addEventListener('change', (appState) => {
       if (appState === 'active') {
         reload();
       }
     });
-    return () => subscription.remove();
+    const networkSubscription = Network.addNetworkStateListener((networkState) => {
+      if (networkState.isConnected) {
+        reload();
+      }
+    });
+    const stopListeningForForbidden = onForbidden(() => {
+      reload();
+    });
+
+    return () => {
+      appStateSubscription.remove();
+      networkSubscription.remove();
+      stopListeningForForbidden();
+    };
   }, [reload]);
 
   const reloadMembership = useCallback(async () => {

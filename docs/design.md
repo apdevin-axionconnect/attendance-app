@@ -324,6 +324,8 @@ The full definitions are in `db/schema.sql` and `db/migrations/`.
 | Session-protected selfie addresses instead of signed URLs | Simpler, and every view is checked against the viewer | Images cannot be handed to a third-party image host or CDN |
 | State machine enforced on the phone only | Offline punches are never refused by the server | A modified app could send an out-of-order punch. The roll-up ignores punches that make no sense. |
 | One organisation per user in the app | Simpler screens | A person in two organisations needs a switcher, which is not built |
+| Offline punches arriving over 15 minutes late are flagged | A changed phone clock cannot produce an accepted, backdated punch | Honest punches from places with no signal land in the admin's review queue |
+| Admins may review their own punches and leave; managers may not | A one-person business is not locked out | The owner is trusted. Every review records who made it. |
 | A person can delete and re-enrol their own face at any time | Consent can be withdrawn, as it must be | Two people working together could re-enrol before swapping phones. Fix: make re-enrolment need an admin's approval, and show the admin when it happens. |
 | Every day without a punch counts as absent | Simple rule, no calendar to maintain | Weekends, holidays and admins who never clock in show as absent. The `week_off` and `holiday` statuses exist in the schema but nothing sets them yet. Needs a decision on working days per organisation. |
 | OpenCV SFace (128 numbers) instead of a larger model | Installs with one `pip` command, runs on a small server | Less accurate than the best models; the threshold must be measured |

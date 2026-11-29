@@ -14,11 +14,17 @@ export function wasMadeOffline(pending: PendingPunch, now: Date): boolean {
 }
 
 /**
- * Builds the Today list from what the server has and what is still queued on
- * the phone. A punch that is in both (synced a moment ago) is shown once,
- * using the server's version.
+ * Builds the Today list from what the server has and what is still on the
+ * phone. A punch that is in both (synced a moment ago) is shown once, using
+ * the server's version.
+ *
+ * Order: the server's punches first, in the order the server gave them,
+ * then the phone's, in the order they were made. The two are not sorted
+ * together by time, because they come from two different clocks. A phone
+ * clock that is a few minutes off would shuffle the list and make the app
+ * think, say, that a break ended before it began.
  */
-export function mergeTodayPunches(serverPunches: ServerPunch[], pendingPunches: PendingPunch[]): PunchView[] {
+export function mergeTodayPunches(serverPunches: ServerPunch[], queuedPunches: PendingPunch[]): PunchView[] {
   const fromServer: PunchView[] = serverPunches.map((punch) => ({
     clientEventId: punch.client_event_id,
     type: punch.type,
@@ -29,22 +35,30 @@ export function mergeTodayPunches(serverPunches: ServerPunch[], pendingPunches: 
   }));
 
   const syncedIds = serverPunches.map((punch) => punch.client_event_id);
-  const stillPending: PunchView[] = pendingPunches
-    .filter((pending) => !syncedIds.includes(pending.clientEventId))
-    .map((pending) => ({
-      clientEventId: pending.clientEventId,
-      type: pending.type,
-      time: pending.deviceTime,
-      status: 'pending',
+  const fromPhone: PunchView[] = queuedPunches
+    .filter((queued) => !syncedIds.includes(queued.clientEventId))
+    .map((queued) => ({
+      clientEventId: queued.clientEventId,
+      type: queued.type,
+      time: queued.deviceTime,
+      status: queued.refusedReason ? 'refused' : 'pending',
       flagReason: null,
-      syncError: pending.lastError,
+      syncError: queued.refusedReason ?? queued.lastError,
     }));
 
-  return [...fromServer, ...stillPending].sort((a, b) => a.time.localeCompare(b.time));
+  return [...fromServer, ...fromPhone];
 }
 
-/** Where the person stands now. Punches an admin rejected do not count. */
+/**
+ * Where the person stands now. Punches that will never count are left out:
+ * those an admin rejected, and those the server refused to store.
+ */
 export function currentWorkState(today: PunchView[]): WorkState {
-  const countedPunches = today.filter((punch) => punch.status !== 'rejected');
+  const countedPunches = today.filter((punch) => punch.status !== 'rejected' && punch.status !== 'refused');
   return stateAfterPunches(countedPunches.map((punch) => punch.type));
+}
+
+/** How many punches are still waiting to be sent (refused ones are not waiting). */
+export function countWaiting(queuedPunches: PendingPunch[]): number {
+  return queuedPunches.filter((queued) => queued.refusedReason === null).length;
 }
