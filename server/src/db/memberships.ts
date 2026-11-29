@@ -11,6 +11,8 @@ export type CurrentMembership = {
   id: string;
   org_id: string;
   org_name: string;
+  /** IANA timezone of the organisation, for example "Asia/Kolkata". */
+  timezone: string;
   role: MemberRole;
   invite_code: string;
 };
@@ -32,7 +34,7 @@ export async function findCurrentMembership(
   userId: string,
 ): Promise<CurrentMembership | null> {
   const result = await client.query<CurrentMembership>(
-    `SELECT m.id, m.org_id, m.role, o.name AS org_name, o.invite_code
+    `SELECT m.id, m.org_id, m.role, o.name AS org_name, o.timezone, o.invite_code
        FROM memberships m
        JOIN organisations o ON o.id = m.org_id
       WHERE m.user_id = $1 AND m.status = 'active'

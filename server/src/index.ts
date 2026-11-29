@@ -8,6 +8,7 @@ import { HttpError } from './http/http-error.ts';
 import { membersRouter } from './routes/members.ts';
 import { organisationsRouter } from './routes/organisations.ts';
 import { profileRouter } from './routes/profile.ts';
+import { punchesRouter } from './routes/punches.ts';
 import { sitesRouter } from './routes/sites.ts';
 
 /** Postgres error code for a malformed value, such as an id in the URL that is not a UUID. */
@@ -24,6 +25,7 @@ app.use('/api', profileRouter);
 app.use('/api', organisationsRouter);
 app.use('/api', membersRouter);
 app.use('/api', sitesRouter);
+app.use('/api', punchesRouter);
 
 // Every error thrown in a route ends up here. An HttpError carries a message
 // written for the user; anything else is logged and hidden from the phone.

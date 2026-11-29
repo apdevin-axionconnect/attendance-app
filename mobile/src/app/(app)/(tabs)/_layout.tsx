@@ -15,7 +15,7 @@ function tabIcon(name: IoniconName) {
 }
 
 /**
- * Bottom tabs. Everyone gets Home and Profile. The Team tab is shown only
+ * Bottom tabs. Everyone gets Home and Profile. The Manage tab is shown only
  * to admins and managers.
  *
  * Hiding the tab is for a tidy interface, not for security: a staff
@@ -31,7 +31,7 @@ export default function TabsLayout() {
     return null;
   }
 
-  const canSeeTeam = canManageOrganisation(membership.role);
+  const canManage = canManageOrganisation(membership.role);
 
   return (
     <Tabs
@@ -44,9 +44,8 @@ export default function TabsLayout() {
       }}>
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('home-outline') }} />
 
-      <Tabs.Protected guard={canSeeTeam}>
-        <Tabs.Screen name="team" options={{ title: 'Team', tabBarIcon: tabIcon('people-outline') }} />
-        <Tabs.Screen name="sites" options={{ title: 'Sites', tabBarIcon: tabIcon('location-outline') }} />
+      <Tabs.Protected guard={canManage}>
+        <Tabs.Screen name="manage" options={{ title: 'Manage', tabBarIcon: tabIcon('settings-outline') }} />
       </Tabs.Protected>
 
       <Tabs.Screen name="profile" options={{ title: 'Profile', tabBarIcon: tabIcon('person-outline') }} />

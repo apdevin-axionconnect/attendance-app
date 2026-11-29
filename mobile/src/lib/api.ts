@@ -3,6 +3,7 @@ import { API_URL } from './env';
 import type { MemberRole, MemberStatus } from './roles';
 
 const HTTP_UNAUTHORIZED = 401;
+const REQUEST_TIMEOUT_MS = 15_000;
 
 export type Profile = {
   id: string;
@@ -31,6 +32,21 @@ export type Member = {
 };
 
 /**
+ * Thrown when the server could not be reached at all. The sync worker
+ * checks for it: with no connection there is no point trying the next item.
+ */
+export class NetworkError extends Error {
+  constructor() {
+    super("Can't reach the server. Check your internet connection and try again.");
+  }
+}
+
+/** The session cookie to attach to a request that does not go through request(). */
+export function getSessionCookie(): Promise<string> {
+  return authClient.getCookie();
+}
+
+/**
  * Sends one request to our API as the signed-in user and returns the JSON
  * answer. Screens never call fetch directly; they use the named functions
  * at the bottom of this file.
@@ -46,6 +62,10 @@ export async function request<T>(
 ): Promise<T> {
   const sessionCookie = await authClient.getCookie();
 
+  // Give up on a request that hangs, so a weak connection cannot freeze a screen.
+  const timeout = new AbortController();
+  const timer = setTimeout(() => timeout.abort(), REQUEST_TIMEOUT_MS);
+
   let response: Response;
   try {
     response = await fetch(`${API_URL}${path}`, {
@@ -54,9 +74,12 @@ export async function request<T>(
       body: body ? JSON.stringify(body) : undefined,
       // We attach the session ourselves, so the platform must not add its own cookies.
       credentials: 'omit',
+      signal: timeout.signal,
     });
   } catch {
-    throw new Error("Can't reach the server. Check your internet connection and try again.");
+    throw new NetworkError();
+  } finally {
+    clearTimeout(timer);
   }
 
   if (response.status === HTTP_UNAUTHORIZED) {

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import { Pressable, Share, StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { BackButton } from '@/components/back-button';
 import { MemberActionsSheet } from '@/components/member-actions-sheet';
 import { RoleBadge } from '@/components/role-badge';
 import { Badge } from '@/components/ui/badge';
@@ -10,6 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { LoadState } from '@/components/ui/load-state';
 import { Screen } from '@/components/ui/screen';
+import { ScreenTitle } from '@/components/ui/screen-title';
 import { fetchMembers, type Member } from '@/lib/api';
 import { useCurrentMembership } from '@/lib/membership-context';
 import { useAsyncData } from '@/lib/use-async-data';
@@ -38,10 +40,9 @@ export default function TeamScreen() {
   }
 
   return (
-    <Screen hasTabBar isRefreshing={isRefreshing} onRefresh={handleRefresh}>
-      <Text style={[typography.title, styles.title]} accessibilityRole="header">
-        Team
-      </Text>
+    <Screen isRefreshing={isRefreshing} onRefresh={handleRefresh}>
+      <BackButton />
+      <ScreenTitle title="Team" />
 
       <Card>
         <Text style={typography.caption}>Invite code</Text>
@@ -103,9 +104,6 @@ function MemberRow({ member, isMe, onPress }: MemberRowProps) {
 }
 
 const styles = StyleSheet.create({
-  title: {
-    marginTop: spacing.lg,
-  },
   inviteCode: {
     fontSize: 32,
     fontWeight: '700',

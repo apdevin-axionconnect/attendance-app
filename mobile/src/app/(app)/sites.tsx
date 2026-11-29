@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
 
+import { BackButton } from '@/components/back-button';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -14,7 +14,7 @@ import { ScreenTitle } from '@/components/ui/screen-title';
 import { fetchSites } from '@/lib/api';
 import { formatDistance } from '@/lib/geo';
 import { useAsyncData } from '@/lib/use-async-data';
-import { colors, spacing } from '@/theme/tokens';
+import { colors } from '@/theme/tokens';
 
 /** Admin and manager screen: the organisation's work sites. */
 export default function SitesScreen() {
@@ -35,10 +35,9 @@ export default function SitesScreen() {
   }
 
   return (
-    <Screen hasTabBar isRefreshing={isRefreshing} onRefresh={handleRefresh}>
-      <View style={styles.header}>
-        <ScreenTitle title="Sites" subtitle="Places where your team clocks in." />
-      </View>
+    <Screen isRefreshing={isRefreshing} onRefresh={handleRefresh}>
+      <BackButton />
+      <ScreenTitle title="Sites" subtitle="Places where your team clocks in." />
 
       <Button label="Add site" onPress={() => router.push('/add-site')} />
 
@@ -69,9 +68,3 @@ export default function SitesScreen() {
     </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  header: {
-    marginTop: spacing.lg,
-  },
-});

@@ -87,3 +87,25 @@ export function readPathParam(value: unknown): string {
   }
   return value;
 }
+
+/** Reads a number field that may be left out. Returns null when it is missing. */
+export function readOptionalNumber(body: unknown, field: string, min: number, max: number): number | null {
+  const value = readField(body, field);
+  if (value === undefined || value === null) {
+    return null;
+  }
+  return readRequiredNumber(body, field, min, max);
+}
+
+/** Reads a field that must be one of a fixed list of values. */
+export function readRequiredChoice<Choice extends string>(
+  body: unknown,
+  field: string,
+  choices: readonly Choice[],
+): Choice {
+  const choice = readOptionalChoice(body, field, choices);
+  if (choice === null) {
+    throw new HttpError(400, `"${field}" is required.`);
+  }
+  return choice;
+}

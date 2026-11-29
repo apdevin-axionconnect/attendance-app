@@ -1,0 +1,36 @@
+/** Small helpers that turn dates and numbers into text for the screen. */
+
+/** "2026-01-05T09:03:00Z" -> "9:03 AM" in the phone's own timezone and style. */
+export function formatTime(isoTime: string): string {
+  return new Date(isoTime).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' });
+}
+
+/** "2026-01-05" -> "Mon, 5 Jan". */
+export function formatDay(isoDate: string): string {
+  return new Date(isoDate).toLocaleDateString([], { weekday: 'short', day: 'numeric', month: 'short' });
+}
+
+/** 135 -> "2h 15m", 45 -> "45m". */
+export function formatMinutes(totalMinutes: number): string {
+  const hours = Math.floor(totalMinutes / 60);
+  const minutes = totalMinutes % 60;
+  if (hours === 0) {
+    return `${minutes}m`;
+  }
+  return `${hours}h ${minutes}m`;
+}
+
+/** A Date as "YYYY-MM-DD" in the phone's timezone, the format the API expects. */
+export function toIsoDate(date: Date): string {
+  const month = String(date.getMonth() + 1).padStart(2, '0');
+  const day = String(date.getDate()).padStart(2, '0');
+  return `${date.getFullYear()}-${month}-${day}`;
+}
+
+/** "outside geofence" -> "Outside geofence". */
+export function capitalise(text: string): string {
+  if (text.length === 0) {
+    return text;
+  }
+  return text[0].toUpperCase() + text.slice(1);
+}
