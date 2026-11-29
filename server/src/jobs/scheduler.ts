@@ -1,3 +1,4 @@
+import { sendClockOutReminders } from './clock-out-reminder.ts';
 import { rollUpRecentDays } from './rollup.ts';
 
 const ONE_HOUR_MS = 60 * 60 * 1000;
@@ -13,7 +14,10 @@ type Job = {
  * Each job is written so that running it twice does no harm, which means
  * a restart or an overlapping run can never corrupt anything.
  */
-const HOURLY_JOBS: Job[] = [{ name: 'attendance roll-up', run: rollUpRecentDays }];
+const HOURLY_JOBS: Job[] = [
+  { name: 'attendance roll-up', run: rollUpRecentDays },
+  { name: 'clock-out reminders', run: sendClockOutReminders },
+];
 
 async function runJobs(): Promise<void> {
   for (const job of HOURLY_JOBS) {
@@ -30,9 +34,4 @@ async function runJobs(): Promise<void> {
 export function startScheduler(): void {
   void runJobs();
   setInterval(() => void runJobs(), ONE_HOUR_MS);
-}
-
-/** Lets other files add a job, such as the clock-out reminder in Exercise 8. */
-export function addHourlyJob(job: Job): void {
-  HOURLY_JOBS.push(job);
 }

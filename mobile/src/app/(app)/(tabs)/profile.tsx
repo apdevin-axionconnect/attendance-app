@@ -10,6 +10,7 @@ import { Screen } from '@/components/ui/screen';
 import { fetchMyProfile } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
 import { useCurrentMembership } from '@/lib/membership-context';
+import { signOut } from '@/lib/sign-out';
 import { useAsyncData } from '@/lib/use-async-data';
 import { spacing, typography } from '@/theme/tokens';
 
@@ -23,7 +24,7 @@ export default function ProfileScreen() {
     setIsSigningOut(true);
     // Ends the session on the server and removes the token from the phone.
     // The route guard in app/_layout.tsx then shows the sign-in screen.
-    await authClient.signOut();
+    await signOut();
     setIsSigningOut(false);
   }
 

@@ -1,5 +1,6 @@
 import { Stack } from 'expo-router';
 
+import { PushSetup } from '@/components/push-setup';
 import { LoadState } from '@/components/ui/load-state';
 import { Screen } from '@/components/ui/screen';
 import { authClient } from '@/lib/auth-client';
@@ -51,6 +52,7 @@ function AppScreens() {
         <Stack.Screen name="add-shift" />
         <Stack.Screen name="shift/[shiftId]" />
         <Stack.Screen name="reports" />
+        <Stack.Screen name="leave-approvals" />
       </Stack.Protected>
 
       <Stack.Protected guard={!hasOrganisation}>
@@ -64,7 +66,12 @@ function AppScreens() {
   // Punches only exist inside an organisation, so the punch queue and its
   // sync worker run only for members.
   if (session && hasOrganisation) {
-    return <PunchesProvider userId={session.user.id}>{screens}</PunchesProvider>;
+    return (
+      <PunchesProvider userId={session.user.id}>
+        <PushSetup />
+        {screens}
+      </PunchesProvider>
+    );
   }
   return screens;
 }

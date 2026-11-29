@@ -290,3 +290,40 @@ export function fetchMonthlyReport(month: string): Promise<MonthlyReportRow[]> {
 export function refreshMonthlyReport(month: string): Promise<void> {
   return request('POST', `/api/reports/refresh?month=${month}`);
 }
+
+// ---------------------------------------------------------------------
+// Leave (Exercise 8)
+// ---------------------------------------------------------------------
+
+export type LeaveStatus = 'pending' | 'approved' | 'rejected' | 'cancelled';
+
+export type LeaveRequest = {
+  id: string;
+  /** Dates are written "YYYY-MM-DD". */
+  start_date: string;
+  end_date: string;
+  reason: string | null;
+  status: LeaveStatus;
+  created_at: string;
+};
+
+/** A request as an admin sees it, with the name of the person asking. */
+export type PendingLeaveRequest = LeaveRequest & {
+  full_name: string;
+};
+
+export function requestLeave(leave: { start_date: string; end_date: string; reason: string }): Promise<void> {
+  return request('POST', '/api/leave', leave);
+}
+
+export function fetchMyLeave(): Promise<LeaveRequest[]> {
+  return request('GET', '/api/leave/mine');
+}
+
+export function fetchPendingLeave(): Promise<PendingLeaveRequest[]> {
+  return request('GET', '/api/leave/pending');
+}
+
+export function decideLeave(leaveId: string, status: 'approved' | 'rejected'): Promise<void> {
+  return request('PATCH', `/api/leave/${leaveId}`, { status });
+}

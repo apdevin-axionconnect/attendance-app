@@ -6,7 +6,7 @@ import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { AuthHeader } from '@/components/auth-header';
 import { Button } from '@/components/ui/button';
 import { Screen } from '@/components/ui/screen';
-import { authClient } from '@/lib/auth-client';
+import { signOut } from '@/lib/sign-out';
 import { colors, radius, spacing, typography } from '@/theme/tokens';
 
 type IoniconName = keyof typeof Ionicons.glyphMap;
@@ -17,7 +17,7 @@ export default function WelcomeScreen() {
 
   async function handleSignOut() {
     setIsSigningOut(true);
-    await authClient.signOut();
+    await signOut();
     setIsSigningOut(false);
   }
 

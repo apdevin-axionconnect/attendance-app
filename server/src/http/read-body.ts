@@ -159,3 +159,8 @@ function isTimeOfDay(value: string): boolean {
   const minutes = Number(parts[1]);
   return Number.isInteger(hours) && Number.isInteger(minutes) && hours >= 0 && hours <= 23 && minutes >= 0 && minutes <= 59;
 }
+
+/** Reads a required YYYY-MM-DD date from a JSON request body. */
+export function readRequiredDateField(body: unknown, field: string): string {
+  return readRequiredDate(readField(body, field), field);
+}

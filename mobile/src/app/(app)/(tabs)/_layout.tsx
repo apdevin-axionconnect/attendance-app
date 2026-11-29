@@ -44,6 +44,8 @@ export default function TabsLayout() {
       }}>
       <Tabs.Screen name="index" options={{ title: 'Home', tabBarIcon: tabIcon('home-outline') }} />
 
+      <Tabs.Screen name="leave" options={{ title: 'Leave', tabBarIcon: tabIcon('calendar-outline') }} />
+
       <Tabs.Protected guard={canManage}>
         <Tabs.Screen name="live" options={{ title: 'Live', tabBarIcon: tabIcon('pulse-outline') }} />
         <Tabs.Screen name="manage" options={{ title: 'Manage', tabBarIcon: tabIcon('settings-outline') }} />

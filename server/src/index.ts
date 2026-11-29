@@ -8,10 +8,12 @@ import { HttpError } from './http/http-error.ts';
 import { attachLiveUpdates } from './realtime/live-updates.ts';
 import { startScheduler } from './jobs/scheduler.ts';
 import { boardRouter } from './routes/board.ts';
+import { leaveRouter } from './routes/leave.ts';
 import { membersRouter } from './routes/members.ts';
 import { organisationsRouter } from './routes/organisations.ts';
 import { profileRouter } from './routes/profile.ts';
 import { punchesRouter } from './routes/punches.ts';
+import { pushRouter } from './routes/push.ts';
 import { reportsRouter } from './routes/reports.ts';
 import { shiftsRouter } from './routes/shifts.ts';
 import { sitesRouter } from './routes/sites.ts';
@@ -39,6 +41,8 @@ app.use('/api', punchesRouter);
 app.use('/api', boardRouter);
 app.use('/api', shiftsRouter);
 app.use('/api', reportsRouter);
+app.use('/api', leaveRouter);
+app.use('/api', pushRouter);
 
 // Every error thrown in a route ends up here. An HttpError carries a message
 // written for the user; anything else is logged and hidden from the phone.
