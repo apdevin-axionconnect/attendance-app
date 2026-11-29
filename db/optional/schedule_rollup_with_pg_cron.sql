@@ -5,21 +5,26 @@
 -- the same roll-up every hour (server/src/jobs/scheduler.ts), so the app
 -- works without it. Use this if you want the database to do it itself.
 --
--- Before running it on Neon:
---   pg_cron only works in the database named by the setting
---   cron.database_name, which defaults to "postgres". Our tables are in
---   "neondb", so change the setting first (Neon console or Neon API,
---   project settings, Postgres setting cron.database_name = neondb), then
---   run this file in the Neon SQL editor.
+-- Before running it on Neon (see https://neon.com/docs/extensions/pg_cron):
+--   pg_cron only installs in the database named by the Postgres setting
+--   cron.database_name, which is "postgres" by default. Our tables are in
+--   "neondb". Changing it takes two Neon API calls with a Neon API key:
+--     1. PATCH /api/v2/projects/<project_id>/endpoints/<endpoint_id> with
+--        {"endpoint":{"settings":{"pg_settings":{"cron.database_name":"neondb"}}}}
+--     2. POST  /api/v2/projects/<project_id>/endpoints/<endpoint_id>/restart
+--        (this drops current database connections)
+--   Then run this file in the Neon SQL editor.
 --
 -- pg_cron works in UTC, and organisations are in different timezones, so
 -- there is no single "midnight" to schedule. The job runs every hour at
 -- minute 15 instead, and rollup_recent_days() works out which local day
 -- has just finished for each organisation (using organisations.timezone).
 --
--- Scheduled jobs only run while the database compute is awake. If it was
--- suspended overnight, the next run catches up, because
--- rollup_recent_days() also fills in missing days from the past week.
+-- Scheduled jobs only run while the database compute is awake, and on the
+-- free plan it goes to sleep after 5 idle minutes. Neon therefore suggests
+-- pg_cron only for an always-on compute (a paid setting). If a night is
+-- missed, the next run catches up, because rollup_recent_days() also fills
+-- in missing days from the past week.
 -- =====================================================================
 create extension if not exists pg_cron;
 

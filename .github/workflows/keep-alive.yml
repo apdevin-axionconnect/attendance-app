@@ -1,14 +1,15 @@
 # Exercise 10, step 4: a scheduled ping from outside.
 #
-# The exercise sheet adds this so a free Supabase project is not paused. Neon
-# does not pause projects for inactivity (an idle database just sleeps and
-# wakes on the next connection), so here the ping has a different job: free
+# The exercise sheet adds this so a free Supabase project is not paused. A
+# Neon database needs no such ping: it goes to sleep after 5 idle minutes and
+# wakes by itself on the next query. Here the ping has a different job. Free
 # hosting plans put an idle API server to sleep, and a sleeping server cannot
 # run the hourly jobs (attendance roll-up, clock-out reminders, face checks).
 # Pinging it keeps it awake.
 #
 # Set-up: in the GitHub repository, add a repository variable named API_URL
 # with the public address of the API, for example https://attendance.example.com
+# Until that variable exists, the job is skipped.
 name: Keep the API awake
 
 on:
@@ -18,6 +19,7 @@ on:
 
 jobs:
   ping:
+    if: ${{ vars.API_URL != '' }}
     runs-on: ubuntu-latest
     steps:
       - name: Call the health endpoint
