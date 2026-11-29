@@ -1,15 +1,19 @@
 # Attendance App
 
-Clock in with location and a selfie. Built exercise by exercise from
-`attendance-app-exercises (1).md`.
+Staff clock in and out with their location and a selfie. Admins see who is in
+right now, review anything suspicious, approve leave and export monthly reports.
 
-**Status:** Exercises 1 (setup and login) and 2 (organisations and roles) are built.
+Built exercise by exercise from `attendance-app-exercises (1).md`. All ten
+exercises are implemented. The design is explained in
+[docs/design.md](docs/design.md).
 
 ## How it fits together
 
 ```
 Phone (Expo app)  --HTTPS-->  API server (Node + Express)  --SQL-->  Neon (Postgres)
-   mobile/                        server/                            db/schema.sql
+   mobile/                        server/                            db/
+                                     |
+                                     +--> Face service (Python)      face-service/
 ```
 
 - The **phone** never talks to the database. It only knows the API's address.
@@ -17,11 +21,13 @@ Phone (Expo app)  --HTTPS-->  API server (Node + Express)  --SQL-->  Neon (Postg
 - **Neon** enforces who can see which rows (row-level security), so a bug in
   the API cannot leak another organisation's data.
 
-| Folder    | What it is                                                        |
-| --------- | ----------------------------------------------------------------- |
-| `mobile/` | React Native app (Expo SDK 58, TypeScript, Expo Router)           |
-| `server/` | REST API (Express 5) and login (Better Auth)                      |
-| `db/`     | `schema.sql` (12 tables, row-level security, `clock_punch`) and `migrations/` |
+| Folder          | What it is                                                              |
+| --------------- | ----------------------------------------------------------------------- |
+| `mobile/`       | React Native app (Expo SDK 58, TypeScript, Expo Router)                  |
+| `server/`       | REST API (Express 5), login (Better Auth), live updates, hourly jobs     |
+| `db/`           | `schema.sql` (the 12 starting tables) and `migrations/` (every change since) |
+| `face-service/` | Small Python API that turns a face photo into an embedding (optional)    |
+| `docs/`         | Design document and the manual two-phone test script                     |
 
 ## Setup
 
@@ -71,62 +77,97 @@ If the app says "Can't reach the server", allow Node.js through Windows
 Firewall on port 3000 (private networks) and check both `.env` files use
 your computer's current Wi-Fi IP.
 
+### 3. Face service (optional, Exercise 9)
+
+The app works without it; clock-in selfies are then simply not compared.
+Needs Python 3.10 or newer.
+
+```bash
+cd face-service
+python -m venv .venv
+.venv\Scripts\activate            # macOS / Linux: source .venv/bin/activate
+pip install -r requirements.txt
+python download_models.py
+cp .env.example .env              # set FACE_SERVICE_KEY to any long random text
+uvicorn main:app --host 0.0.0.0 --port 8000 --env-file .env
+```
+
+In `server/.env`, set `FACE_SERVICE_URL=http://127.0.0.1:8000` and the same
+`FACE_SERVICE_KEY`.
+
+To choose the match threshold from your own photos (with the consent of the
+people in them), see the instructions at the top of
+`face-service/measure_threshold.py`.
+
+## What works in Expo Go, and what needs a build
+
+Everything works in Expo Go **except push notifications** (Exercise 8). For
+those, make a development build:
+
+```bash
+cd mobile
+npm install -g eas-cli
+eas login
+eas init                              # links the app to your Expo account
+eas build --profile development --platform android
+```
+
+Android push also needs Firebase credentials: create a Firebase project, add
+an Android app with the package name `com.attendance.app`, download
+`google-services.json` into `mobile/`, add
+`"googleServicesFile": "./google-services.json"` under `expo.android` in
+`app.json`, and upload the FCM key with `eas credentials`.
+
+## Releasing an APK (Exercise 10)
+
+1. **Host the API on HTTPS.** Pilot users are not on your Wi-Fi, and Android
+   release builds refuse plain `http://` addresses. Any Node host works: the
+   start command is `npm start` in `server/`, and it needs the same variables
+   as `server/.env` (with `NODE_ENV=production` and `BETTER_AUTH_URL` set to
+   the public HTTPS address). `/api/health` is there for the host's health check.
+2. Host the face service the same way if you use it.
+3. Set `EXPO_PUBLIC_API_URL` to the public address for the build
+   (`eas env:create`, or an `env` block in `eas.json`).
+4. Build and share the link EAS prints:
+
+   ```bash
+   eas build --profile preview --platform android
+   ```
+
+5. Free hosts put an idle server to sleep, which also stops the hourly jobs.
+   `.github/workflows/keep-alive.yml` pings the API every 10 minutes; set the
+   repository variable `API_URL` to switch it on.
+
 ## Checks
 
-| Command             | Where     | What it does                         |
-| ------------------- | --------- | ------------------------------------ |
-| `npm run typecheck` | both      | TypeScript type check                |
-| `npm run lint`      | `mobile/` | ESLint                               |
-| `npm test`          | `mobile/` | Unit tests for form validation       |
+| Command                  | Where     | What it does                                                    |
+| ------------------------ | --------- | --------------------------------------------------------------- |
+| `npm run typecheck`      | both      | TypeScript type check                                           |
+| `npm run lint`           | `mobile/` | ESLint                                                          |
+| `npm test`               | `mobile/` | Unit tests: state machine, policy engine, sync, distance, CSV, validation |
+| `npm run test:policy`    | `server/` | Runs the policy example days through the SQL roll-up on the database |
+| `npm run check:security` | `server/` | Row-level security on every table, private selfies, zero duplicate punches |
 
-## Design notes
+The manual two-phone run is in [docs/manual-test-script.md](docs/manual-test-script.md).
 
-### Exercise 1: client and backend split, session tokens
+## Screenshots
 
-**Where is the token stored?** After sign-in the server creates a row in the
-`session` table and sends the session token to the phone. The phone saves it
-with `expo-secure-store`, which uses the Android Keystore and iOS Keychain.
-That is why closing and reopening the app keeps the user signed in. Every API
-request sends the token; the server looks it up to learn who is calling.
+*To add: take these on a phone and save them in `docs/screenshots/`.*
 
-**What happens when it expires?** A session lasts 7 days and is extended each
-time it is used after a day, so active users stay signed in. Once it expires,
-the server answers `401`. The app then clears the saved token
-(`mobile/src/lib/api.ts`) and the route guard (`mobile/src/app/_layout.tsx`)
-shows the sign-in screen. Signing out deletes the session on the server, so a
-copied token stops working immediately.
+| Screen | File |
+| --- | --- |
+| Sign in | `docs/screenshots/sign-in.png` |
+| Home with site status and clock card | `docs/screenshots/home.png` |
+| Selfie capture | `docs/screenshots/capture.png` |
+| Live board | `docs/screenshots/live.png` |
+| Flagged punch review | `docs/screenshots/flagged.png` |
+| Monthly report | `docs/screenshots/reports.png` |
 
-**Why Neon needs our own API.** The exercise sheet assumes Supabase, which
-bundles login and a data API. Neon is the database only, and a database
-password must never be shipped inside a mobile app, so the small server in
-`server/` sits in between. The schema keeps its row-level security: the
-server runs each request as the restricted `app_user` role and tells
-Postgres which user is calling (`server/src/db/pool.ts`).
+## Rules worth knowing
 
-### Exercise 2: multi-tenancy and role-based access
-
-**Multi-tenancy.** Many organisations share one database. Every table row
-carries an `org_id`, and row-level security policies only return rows from
-organisations the caller belongs to. An admin of one organisation gets an
-empty answer, not an error, when asking about another one.
-
-**Why is the role checked in the database and not only in the app?** The app
-is on the user's phone, so the user controls it: the tabs can be changed,
-and the API can be called directly without the app at all. Hiding the Team
-tab from staff only keeps the interface tidy. The real checks happen where
-the user cannot reach them:
-
-1. The server checks the caller's role before listing or changing members
-   (`server/src/routes/members.ts`).
-2. The database checks again with row-level security, so even a bug in the
-   server cannot return another organisation's members.
-
-**Joining with a code.** `join_organisation` (in
-`db/migrations/002_organisation_invites.sql`) runs inside the database, so
-the phone never sees the list of organisations or their codes; it can only
-ask "does this code match?".
-
-**Rules worth knowing.** Only admins change roles or remove people; managers
-can view the team. Nobody can change their own role, which guarantees an
-organisation always has at least one admin. A removed member cannot rejoin
-with the code; an admin has to restore them.
+- Only admins change roles or remove people; managers can view and run day-to-day screens.
+- Nobody can change their own role, so an organisation always has an admin.
+- A removed member cannot rejoin with the code; an admin restores them. Removing someone deletes their face data.
+- A punch outside the geofence, with fake GPS, or with a wrong phone clock is **flagged**, never dropped. An admin decides.
+- Clocking in or out needs a selfie; breaks do not.
+- A punch made with no connection is kept on the phone and sent later, exactly once.

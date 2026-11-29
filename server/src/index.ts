@@ -23,6 +23,8 @@ import { sitesRouter } from './routes/sites.ts';
 const INVALID_TEXT_REPRESENTATION = '22P02';
 
 const app = express();
+// Do not advertise which web framework the server runs on.
+app.disable('x-powered-by');
 
 // Sign-up, sign-in, sign-out and session endpoints. Mounted before
 // express.json() because Better Auth reads the request body itself.

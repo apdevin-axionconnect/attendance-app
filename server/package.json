@@ -11,7 +11,8 @@
     "start": "node --env-file=.env src/index.ts",
     "db:setup": "node --env-file=.env src/db/setup.ts",
     "typecheck": "tsc --noEmit",
-    "test:policy": "node --env-file=.env scripts/compare-policy-with-sql.ts"
+    "test:policy": "node --env-file=.env scripts/compare-policy-with-sql.ts",
+    "check:security": "node --env-file=.env scripts/security-check.ts"
   },
   "dependencies": {
     "@better-auth/expo": "^1.7.29",
