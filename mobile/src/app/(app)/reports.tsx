@@ -42,7 +42,7 @@ export default function ReportsScreen() {
 
   const loadReport = useCallback(() => {
     const filter = { siteId, contractorId };
-    return isMonthKind(periodKind)
+    return periodKind === 'month'
       ? fetchMonthlyReport(month, filter)
       : fetchRangeReport(weekStart, weekEnd, filter);
   }, [periodKind, month, weekStart, weekEnd, siteId, contractorId]);
@@ -177,10 +177,6 @@ const PERIOD_KINDS: { value: PeriodKind; label: string }[] = [
 ];
 
 const DAYS_IN_WEEK = 7;
-
-function isMonthKind(kind: PeriodKind): boolean {
-  return kind === 'month';
-}
 
 /** The five kinds of day, in the order they are drawn along each bar. */
 const DAY_KINDS = [

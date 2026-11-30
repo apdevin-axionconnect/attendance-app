@@ -1,5 +1,6 @@
 import { config } from '../config.ts';
 import { pool } from '../db/pool.ts';
+import { rollUpAroundPunch } from '../jobs/rollup.ts';
 import { publishPunchChanged } from '../realtime/punch-events.ts';
 import {
   embedFace,
@@ -81,7 +82,7 @@ export async function verifyPunchFace(punchId: string): Promise<boolean> {
  * flagged; a punch that is already flagged or decided keeps its status.
  */
 async function saveScore(punchId: string, membershipId: string, selfieVector: string): Promise<void> {
-  await pool.query(
+  const saved = await pool.query<{ status: string; work_date: string }>(
     `UPDATE punches p
         SET face_score = match.score,
             face_checked_at = now(),
@@ -94,9 +95,16 @@ async function saveScore(punchId: string, membershipId: string, selfieVector: st
        FROM (SELECT GREATEST(0, LEAST(1, 1 - (e.embedding <=> $2::vector)))::real AS score
                FROM face_enrolments e
               WHERE e.membership_id = $4 AND e.is_active) AS match
-      WHERE p.id = $1`,
+      WHERE p.id = $1
+      RETURNING p.status,
+                (p.punched_at AT TIME ZONE (SELECT o.timezone FROM organisations o WHERE o.id = p.org_id))::date::text AS work_date`,
     [punchId, selfieVector, config.faceMatchThreshold, membershipId],
   );
+
+  // A rejected punch no longer counts. If its day was already summarised, summarise it again.
+  if (saved.rows[0]?.status === 'rejected') {
+    await rollUpAroundPunch(membershipId, saved.rows[0].work_date);
+  }
 }
 
 async function flagPunch(punchId: string, reason: string): Promise<void> {

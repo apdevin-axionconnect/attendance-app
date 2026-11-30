@@ -196,6 +196,19 @@ so a reviewer knows where to start.
 | Site and contractor filters | An id from another organisation | Every query still starts from the caller's own organisation, so a foreign id matches nobody. Ids are shape-checked before they reach the database. | `review-and-reports.test.ts`, `read-body.test.ts` |
 | Admin web page | Script injection; the page shown inside another site | Served from the API's own address with a content security policy that allows only its own script file and forbids framing. Everything is written to the page as text. It only reads. | `web-page.test.ts` |
 
+**Checked after the admin page was added**
+
+- Signing in from the server's own address gives a session the API accepts, and
+  the session cookie is `HttpOnly` with `SameSite=Lax` (`admin-page-sign-in.test.ts`).
+- A request from another website that carries a cookie is refused with 403.
+  This is checked by `npm run check:security`, because the sign-in library
+  switches that check off when `NODE_ENV` is `test`. It was confirmed in both
+  development and production mode.
+- The server sends no header that lets another site call it, so a browser
+  blocks such a request before it is sent (`admin-page-sign-in.test.ts`).
+- Names in the admin page's CSV download that start like a spreadsheet formula
+  are neutralised, as in the app's own export.
+
 **Still open, new with these features**
 
 - **The device id is not proof of a device.** It is a random value the app

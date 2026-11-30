@@ -41,8 +41,7 @@ export function monthlyReportCsv(rows: MonthlyReportRow[]): string {
  * names the file: a month ("2026-11") or a run of days ("2026-11-23-to-2026-11-29").
  */
 export async function shareMonthlyReport(period: string, rows: MonthlyReportRow[]): Promise<void> {
-  const month = period;
-  const file = new File(Paths.cache, `attendance-${month}.csv`);
+  const file = new File(Paths.cache, `attendance-${period}.csv`);
   if (file.exists) {
     file.delete();
   }
@@ -50,7 +49,7 @@ export async function shareMonthlyReport(period: string, rows: MonthlyReportRow[
   file.write(UTF8_BYTE_ORDER_MARK + monthlyReportCsv(rows));
 
   try {
-    await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: `Attendance ${month}` });
+    await Sharing.shareAsync(file.uri, { mimeType: 'text/csv', dialogTitle: `Attendance ${period}` });
   } finally {
     // The report holds staff names and hours, so it is not left lying on the phone.
     file.delete();

@@ -119,9 +119,19 @@ async function loadReport() {
   );
 }
 
-/** One CSV field: quoted when it holds a comma, a quote or a line break, with quotes doubled. */
+/** Characters that make a spreadsheet treat a cell as a formula. */
+const FORMULA_STARTERS = ['=', '+', '-', '@'];
+
+/**
+ * One CSV field: quoted when it holds a comma, a quote or a line break, with
+ * quotes doubled. A name such as "=SUM(A1)" must stay text, so text that
+ * starts like a formula gets a leading apostrophe. Numbers are left alone.
+ */
 function csvField(value) {
-  const text = String(value);
+  let text = String(value);
+  if (typeof value === 'string' && FORMULA_STARTERS.includes(text[0])) {
+    text = `'${text}`;
+  }
   const needsQuotes = text.includes(',') || text.includes('"') || text.includes('\n');
   return needsQuotes ? `"${text.split('"').join('""')}"` : text;
 }
@@ -132,8 +142,8 @@ function downloadCsv() {
       line.full_name,
       line.contractor_name || '',
       ...REPORT_COLUMNS.map((column) => line[column]),
-      toHours(line.worked_minutes),
-      toHours(line.overtime_minutes),
+      Number(toHours(line.worked_minutes)),
+      Number(toHours(line.overtime_minutes)),
     ]
       .map(csvField)
       .join(','),
@@ -183,8 +193,13 @@ elements.signIn.addEventListener('submit', async (event) => {
       password: document.getElementById('password').value,
     }),
   });
-  if (!response.ok) {
+  if (response.status === 401) {
     showNotice('That email and password do not match. Please try again.');
+    return;
+  }
+  if (!response.ok) {
+    // For example, the page was opened at a different address from the one the server is set up with.
+    showNotice('Could not sign in from this address. Open this page at the address the app uses for the server.');
     return;
   }
   document.getElementById('password').value = '';

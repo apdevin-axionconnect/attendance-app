@@ -7,6 +7,8 @@
  * database the same questions directly. Each check is a query that should
  * return no rows; any row it does return is a problem to fix.
  */
+import { auth } from '../src/auth.ts';
+import { config } from '../src/config.ts';
 import { pool } from '../src/db/pool.ts';
 
 type Check = {
@@ -66,6 +68,25 @@ const CHECKS: Check[] = [
   },
 ];
 
+/**
+ * Sends the sign-in library a request that claims to come from a page on
+ * `origin`, carrying a cookie, and returns the HTTP status. The cookie is
+ * not a real session, so nothing is changed.
+ *
+ * This matters for the admin web page: an admin's browser holds a session
+ * cookie, and a page on another site must not be able to act with it.
+ */
+async function statusForRequestFrom(origin: string): Promise<number> {
+  const response = await auth.handler(
+    new Request(`${config.authBaseUrl}/api/auth/sign-out`, {
+      method: 'POST',
+      headers: { origin, cookie: 'better-auth.session_token=not-a-real-session', 'content-type': 'application/json' },
+      body: '{}',
+    }),
+  );
+  return response.status;
+}
+
 async function main() {
   let problems = 0;
 
@@ -79,6 +100,18 @@ async function main() {
         console.log(`FAIL  ${check.name}`);
         console.log(result.rows);
       }
+    }
+
+    // The library skips this check when NODE_ENV is "test", so it is checked here, in the mode the server runs in.
+    const fromAnotherSite = await statusForRequestFrom('https://another-site.example');
+    const fromOwnAddress = await statusForRequestFrom(new URL(config.authBaseUrl).origin);
+    const originName =
+      "A request from another website that carries a cookie is refused; one from the server's own address is not";
+    if (fromAnotherSite === 403 && fromOwnAddress !== 403) {
+      console.log(`ok    ${originName}`);
+    } else {
+      problems += 1;
+      console.log(`FAIL  ${originName} (another site: ${fromAnotherSite}, own address: ${fromOwnAddress})`);
     }
 
     const totals = await pool.query(

@@ -159,9 +159,17 @@ describeWithDatabase('face verification', () => {
     // Put the rule back, so the tests after this one see the usual behaviour.
     await client.as(admin).put('/api/organisations/rules', { ...rules, face_mismatch_action: 'flag' });
 
+    const summary = await database.pool.query(
+      `SELECT d.status FROM attendance_days d JOIN punches p ON p.membership_id = d.membership_id
+        WHERE p.id = $1 AND d.work_date = (p.punched_at AT TIME ZONE 'Asia/Kolkata')::date`,
+      [punchId],
+    );
+
     expect(changed.status).toBe(200);
     expect(state.status).toBe('rejected');
     expect(state.flag_reason).toBe('face mismatch');
+    // The day was summarised again straight away, as it is after a manual rejection.
+    expect(summary.rows).toHaveLength(1);
   });
 
   test('a selfie with no face in it is flagged', async () => {

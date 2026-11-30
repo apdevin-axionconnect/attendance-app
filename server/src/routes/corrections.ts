@@ -11,7 +11,7 @@ import {
   readRequiredTimestamp,
 } from '../http/read-body.ts';
 import { rollUpAroundPunch } from '../jobs/rollup.ts';
-import { leaveRequestLimit } from '../middleware/rate-limit.ts';
+import { correctionRequestLimit } from '../middleware/rate-limit.ts';
 import { requireSession } from '../middleware/require-session.ts';
 import { publishPunchChanged } from '../realtime/punch-events.ts';
 
@@ -38,7 +38,7 @@ export const correctionsRouter = Router();
  * Nothing is added to the person's attendance yet. That happens only if an
  * admin or manager approves the request.
  */
-correctionsRouter.post('/corrections', requireSession, leaveRequestLimit, async (req, res) => {
+correctionsRouter.post('/corrections', requireSession, correctionRequestLimit, async (req, res) => {
   const userId: string = res.locals.userId;
   const siteId = readRequiredText(req.body, 'site_id', 36);
   const type = readRequiredChoice(req.body, 'type', PUNCH_TYPES);

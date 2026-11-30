@@ -90,3 +90,10 @@ export const exportApiLimit = limitPerUser({
   windowMs: ONE_MINUTE_MS,
   message: 'Too many export requests. Please wait a minute and try again.',
 });
+
+/** Missed punches are occasional. Counted apart from leave, so one does not use up the other. */
+export const correctionRequestLimit = limitPerUser({
+  max: 10,
+  windowMs: ONE_HOUR_MS,
+  message: 'Too many correction requests. Please try again in an hour.',
+});

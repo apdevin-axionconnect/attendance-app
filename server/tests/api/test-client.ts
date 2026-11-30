@@ -20,7 +20,8 @@ import { pool } from '../../src/db/pool.ts';
 
 /** The app's own address scheme. Better Auth only accepts sign-ups from origins it trusts. */
 const TRUSTED_ORIGIN = 'attendance://';
-const TEST_PASSWORD = 'correct-horse-battery';
+/** The password every test account is created with. */
+export const TEST_PASSWORD = 'correct-horse-battery';
 
 /** Use instead of describe() for tests that need the database. */
 export const describeWithDatabase = process.env.TEST_DATABASE_URL ? describe : describe.skip;
