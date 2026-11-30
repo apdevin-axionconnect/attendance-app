@@ -33,7 +33,7 @@ export class AbsentRule implements StatusRule {
   }
 }
 
-/** The member worked less than half of their shift. */
+/** The member worked less than the organisation's half-day share of their shift (half, unless changed). */
 export class HalfDayRule implements StatusRule {
   readonly status = 'half_day';
 
@@ -42,7 +42,7 @@ export class HalfDayRule implements StatusRule {
       return false;
     }
     const shiftLength = facts.shift.endMinute - facts.shift.startMinute;
-    return facts.workedMinutes * 2 < shiftLength;
+    return facts.workedMinutes * 100 < shiftLength * facts.policy.halfDayPercent;
   }
 }
 

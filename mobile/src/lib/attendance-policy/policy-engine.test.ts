@@ -114,3 +114,33 @@ describe('the strategy pattern', () => {
     expect(summariseDay(lateDay, lenientRules).status).toBe('present');
   });
 });
+
+describe("an organisation's own rules", () => {
+  // An 8-hour shift, 09:00 to 17:00, with 5 hours 30 minutes worked.
+  const shortDay: DayInput = {
+    punches: [
+      { type: 'in', minute: toMinutes('09:00') },
+      { type: 'out', minute: toMinutes('14:30') },
+    ],
+    shift: createShift('09:00', '17:00', 10),
+    isOnApprovedLeave: false,
+  };
+  // The same shift with 8 hours 20 minutes worked.
+  const longDay: DayInput = { ...shortDay, punches: [shortDay.punches[0], { type: 'out', minute: toMinutes('17:20') }] };
+
+  test('with the default rules, working over half the shift is a full day', () => {
+    expect(summariseDay(shortDay).status).toBe('present');
+  });
+
+  test('raising the half-day share to 75% makes the same day a half day', () => {
+    const policy = { halfDayPercent: 75, overtimeGraceMinutes: 0 };
+
+    expect(summariseDay({ ...shortDay, policy }).status).toBe('half_day');
+  });
+
+  test('extra time within the overtime grace is not overtime; beyond it, all of it counts', () => {
+    expect(summariseDay(longDay).overtimeMinutes).toBe(20);
+    expect(summariseDay({ ...longDay, policy: { halfDayPercent: 50, overtimeGraceMinutes: 30 } }).overtimeMinutes).toBe(0);
+    expect(summariseDay({ ...longDay, policy: { halfDayPercent: 50, overtimeGraceMinutes: 15 } }).overtimeMinutes).toBe(20);
+  });
+});

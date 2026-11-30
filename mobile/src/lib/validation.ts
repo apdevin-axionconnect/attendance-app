@@ -137,3 +137,14 @@ export function validateGraceMinutes(graceText: string): string | null {
   }
   return null;
 }
+
+/** A whole number between two limits, typed as text: "75" is fine, "7.5", "ten" and "" are not. */
+export function validateWholeNumber(text: string, min: number, max: number): string | null {
+  const trimmed = text.trim();
+  const isDigitsOnly = trimmed.length > 0 && trimmed.split('').every((character) => '0123456789'.includes(character));
+  const value = Number(trimmed);
+  if (!isDigitsOnly || value < min || value > max) {
+    return `Enter a whole number from ${min} to ${max}.`;
+  }
+  return null;
+}

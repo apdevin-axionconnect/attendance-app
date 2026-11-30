@@ -85,7 +85,11 @@ async function saveScore(punchId: string, membershipId: string, selfieVector: st
     `UPDATE punches p
         SET face_score = match.score,
             face_checked_at = now(),
-            status = CASE WHEN match.score < $3 AND p.status = 'accepted' THEN 'flagged' ELSE p.status END,
+            -- The organisation chooses: send a mismatch to an admin, or turn it down at once.
+            status = CASE WHEN match.score < $3 AND p.status = 'accepted'
+                          THEN (SELECT CASE WHEN o.face_mismatch_action = 'reject' THEN 'rejected' ELSE 'flagged' END
+                                  FROM organisations o WHERE o.id = p.org_id)::punch_status
+                          ELSE p.status END,
             flag_reason = CASE WHEN match.score < $3 AND p.status = 'accepted' THEN 'face mismatch' ELSE p.flag_reason END
        FROM (SELECT GREATEST(0, LEAST(1, 1 - (e.embedding <=> $2::vector)))::real AS score
                FROM face_enrolments e

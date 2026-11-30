@@ -1,4 +1,4 @@
-import type { DayFacts, DayInput } from './types.ts';
+import { type DayFacts, type DayInput, DEFAULT_POLICY } from './types.ts';
 
 /**
  * Step 1 of the engine: measure the day.
@@ -54,5 +54,6 @@ export function measureDay(input: DayInput): DayFacts {
     workedMinutes: Math.max(0, workedMinutes - breakMinutes),
     shift: input.shift,
     isOnApprovedLeave: input.isOnApprovedLeave,
+    policy: input.policy ?? DEFAULT_POLICY,
   };
 }

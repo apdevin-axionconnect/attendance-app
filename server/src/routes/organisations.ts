@@ -1,10 +1,10 @@
 import { Router } from 'express';
 import pg from 'pg';
 
-import { canManageOrganisation, findCurrentMembership, requireMembership } from '../db/memberships.ts';
+import { canManageOrganisation, findCurrentMembership, requireManager, requireMembership } from '../db/memberships.ts';
 import { withUserContext } from '../db/pool.ts';
 import { HttpError } from '../http/http-error.ts';
-import { readOptionalText, readRequiredText } from '../http/read-body.ts';
+import { readOptionalText, readRequiredChoice, readRequiredNumber, readRequiredText } from '../http/read-body.ts';
 import { createOrganisationLimit, generalLimit, joinLimit } from '../middleware/rate-limit.ts';
 import { requireSession } from '../middleware/require-session.ts';
 
@@ -61,6 +61,52 @@ organisationsRouter.post('/organisations', requireSession, createOrganisationLim
     await client.query('SELECT create_organisation(p_name => $1, p_timezone => $2)', [name, timezone]);
   });
   res.status(201).json({ message: 'Organisation created.' });
+});
+
+const FACE_MISMATCH_ACTIONS = ['flag', 'reject'] as const;
+const RULE_COLUMNS = 'half_day_percent, overtime_grace_minutes, face_mismatch_action';
+
+/** GET /api/organisations/rules returns the organisation's attendance rules. Admins and managers. */
+organisationsRouter.get('/organisations/rules', requireSession, async (_req, res) => {
+  const userId: string = res.locals.userId;
+
+  const rules = await withUserContext(userId, async (client) => {
+    const me = await requireManager(client, userId);
+    const result = await client.query(`SELECT ${RULE_COLUMNS} FROM organisations WHERE id = $1`, [me.org_id]);
+    return result.rows[0];
+  });
+  res.json(rules);
+});
+
+/**
+ * PUT /api/organisations/rules sets the attendance rules. Admins only.
+ * Body: { half_day_percent: 10-90, overtime_grace_minutes: 0-120, face_mismatch_action: 'flag' | 'reject' }
+ *
+ * The new rules apply to days summarised from now on. Days already closed
+ * keep their figures until someone taps "Update figures now" for that month.
+ */
+organisationsRouter.put('/organisations/rules', requireSession, generalLimit, async (req, res) => {
+  const userId: string = res.locals.userId;
+  const halfDayPercent = readRequiredNumber(req.body, 'half_day_percent', 10, 90);
+  const overtimeGraceMinutes = readRequiredNumber(req.body, 'overtime_grace_minutes', 0, 120);
+  const faceMismatchAction = readRequiredChoice(req.body, 'face_mismatch_action', FACE_MISMATCH_ACTIONS);
+
+  const rules = await withUserContext(userId, async (client) => {
+    const me = await requireMembership(client, userId);
+    // Managers can read the rules, but changing how everyone's day is judged is the admin's call.
+    if (me.role !== 'admin') {
+      throw new HttpError(403, 'Only an admin can change the attendance rules.');
+    }
+    const result = await client.query(
+      `UPDATE organisations
+          SET half_day_percent = $2, overtime_grace_minutes = $3, face_mismatch_action = $4
+        WHERE id = $1
+        RETURNING ${RULE_COLUMNS}`,
+      [me.org_id, Math.round(halfDayPercent), Math.round(overtimeGraceMinutes), faceMismatchAction],
+    );
+    return result.rows[0];
+  });
+  res.json(rules);
 });
 
 /**

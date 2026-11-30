@@ -29,11 +29,15 @@ export function summariseDay(input: DayInput, rules: StatusRule[] = STATUS_RULES
   };
 }
 
-/** Minutes worked beyond the length of the shift. Zero without a shift. */
+/**
+ * Minutes worked beyond the length of the shift. Zero without a shift, and
+ * zero while the extra time is within the organisation's grace.
+ */
 function overtimeMinutes(facts: DayFacts): number {
   if (!facts.shift) {
     return 0;
   }
   const shiftLength = facts.shift.endMinute - facts.shift.startMinute;
-  return Math.max(0, facts.workedMinutes - shiftLength);
+  const extraMinutes = facts.workedMinutes - shiftLength;
+  return extraMinutes > facts.policy.overtimeGraceMinutes ? extraMinutes : 0;
 }

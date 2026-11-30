@@ -149,6 +149,21 @@ describeWithDatabase('face verification', () => {
     expect(state.face_score).toBeCloseTo(0);
   });
 
+  test('an organisation that chose to reject mismatches turns such a punch down at once', async () => {
+    const rules = { half_day_percent: 50, overtime_grace_minutes: 0, face_mismatch_action: 'reject' };
+    const changed = await client.as(admin).put('/api/organisations/rules', rules);
+    faceServiceAnswer = { status: 200, embedding: SOMEONE_ELSE };
+
+    const punchId = await punchAndCheck();
+    const state = await punchState(punchId);
+    // Put the rule back, so the tests after this one see the usual behaviour.
+    await client.as(admin).put('/api/organisations/rules', { ...rules, face_mismatch_action: 'flag' });
+
+    expect(changed.status).toBe(200);
+    expect(state.status).toBe('rejected');
+    expect(state.flag_reason).toBe('face mismatch');
+  });
+
   test('a selfie with no face in it is flagged', async () => {
     faceServiceAnswer = { status: 422 };
 

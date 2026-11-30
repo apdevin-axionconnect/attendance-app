@@ -410,3 +410,24 @@ export function createExportKey(name: string): Promise<ExportKey & { key: string
 export function revokeExportKey(keyId: string): Promise<void> {
   return request('DELETE', `/api/export-keys/${keyId}`);
 }
+
+// ---------------------------------------------------------------------
+// Attendance rules an organisation sets for itself
+// ---------------------------------------------------------------------
+
+export type AttendanceRules = {
+  /** A day is a half day when less than this share of the shift was worked (10 to 90). */
+  half_day_percent: number;
+  /** Extra time up to this many minutes is not overtime (0 to 120). */
+  overtime_grace_minutes: number;
+  /** What happens to a clock-in whose selfie does not match the enrolled face. */
+  face_mismatch_action: 'flag' | 'reject';
+};
+
+export function fetchAttendanceRules(): Promise<AttendanceRules> {
+  return request('GET', '/api/organisations/rules');
+}
+
+export function saveAttendanceRules(rules: AttendanceRules): Promise<AttendanceRules> {
+  return request('PUT', '/api/organisations/rules', rules);
+}

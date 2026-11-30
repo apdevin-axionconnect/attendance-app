@@ -31,6 +31,13 @@ const MANAGE_LINKS: ManageLink[] = [
     href: '/correction-approvals',
   },
   {
+    title: 'Attendance rules',
+    subtitle: 'Half days, overtime and face mismatches',
+    icon: 'options-outline',
+    href: '/attendance-rules',
+    adminOnly: true,
+  },
+  {
     title: 'Export keys',
     subtitle: 'Let payroll read the timesheets',
     icon: 'key-outline',
