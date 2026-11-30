@@ -5,7 +5,7 @@ import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View
 import { Button } from '@/components/ui/button';
 import { sheetStyles } from '@/components/ui/confirm-sheet';
 import { ErrorBanner } from '@/components/ui/error-banner';
-import { type Member, updateMember } from '@/lib/api';
+import { type Member, resetMemberPhone, updateMember } from '@/lib/api';
 import { MEMBER_ROLES, type MemberRole, type MemberStatus, ROLE_DESCRIPTIONS, ROLE_LABELS } from '@/lib/roles';
 import { colors, fonts, MIN_TOUCH_SIZE, spacing, typography } from '@/theme/tokens';
 
@@ -38,6 +38,20 @@ export function MemberActionsSheet({ member, onClose, onChanged }: MemberActions
     setSaveError(null);
     setIsConfirmingRemoval(false);
     onClose();
+  }
+
+  /** For someone with a new phone: the next phone they clock in from becomes theirs. */
+  async function resetPhone(memberId: string) {
+    setIsSaving(true);
+    setSaveError(null);
+    try {
+      await resetMemberPhone(memberId);
+      onChanged();
+      closeSheet();
+    } catch (error) {
+      setSaveError(error instanceof Error ? error.message : 'Could not reset the phone.');
+    }
+    setIsSaving(false);
   }
 
   async function saveChange(memberId: string, change: { role?: MemberRole; status?: MemberStatus }) {
@@ -110,6 +124,20 @@ export function MemberActionsSheet({ member, onClose, onChanged }: MemberActions
                   />
                 ))}
               </View>
+
+              {member.has_phone && (
+                <>
+                  <Text style={typography.caption}>
+                    Punches from any phone but their own are flagged. If they have a new phone, reset it.
+                  </Text>
+                  <Button
+                    label="Reset phone"
+                    variant="secondary"
+                    onPress={() => resetPhone(member.id)}
+                    disabled={isSaving}
+                  />
+                </>
+              )}
 
               <Pressable
                 onPress={() => setIsConfirmingRemoval(true)}

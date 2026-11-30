@@ -1,7 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
 
-import { type Member, updateMember, type WeekDay } from '@/lib/api';
+import { type Member, resetMemberPhone, updateMember, type WeekDay } from '@/lib/api';
 
 import { dragOutcome } from '@/lib/use-drag-to-trigger';
 
@@ -13,7 +13,7 @@ import { ConfirmSheet } from './ui/confirm-sheet';
 import { DateRangeCalendar, weeksOf } from './ui/date-range-calendar';
 import { WeekHoursCard } from './week-hours-card';
 
-jest.mock('@/lib/api', () => ({ updateMember: jest.fn() }));
+jest.mock('@/lib/api', () => ({ updateMember: jest.fn(), resetMemberPhone: jest.fn() }));
 
 beforeEach(() => jest.clearAllMocks());
 
@@ -52,6 +52,23 @@ describe('MemberActionsSheet', () => {
     finishSaving();
     await choosing;
     await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  test('Reset phone is not offered for someone whose phone is not remembered yet', async () => {
+    await render(<MemberActionsSheet member={MEMBER} onClose={jest.fn()} onChanged={jest.fn()} />);
+
+    expect(screen.queryByRole('button', { name: 'Reset phone' })).toBeNull();
+  });
+
+  test('Reset phone forgets the remembered phone and refreshes the list', async () => {
+    jest.mocked(resetMemberPhone).mockResolvedValue(undefined);
+    const onChanged = jest.fn();
+    await render(<MemberActionsSheet member={{ ...MEMBER, has_phone: true }} onClose={jest.fn()} onChanged={onChanged} />);
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Reset phone' }));
+
+    await waitFor(() => expect(resetMemberPhone).toHaveBeenCalledWith('m2'));
+    expect(onChanged).toHaveBeenCalledTimes(1);
   });
 
   test('removing someone is confirmed on a second step, and Keep goes back', async () => {

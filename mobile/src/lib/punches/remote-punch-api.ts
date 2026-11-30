@@ -1,4 +1,5 @@
 import { request } from '../api-client';
+import { getDeviceId } from '../device-id';
 import { uploadJpeg } from '../upload-image';
 import type { PunchServer } from './punch-repository';
 import { deleteSelfie, findSelfie } from './selfie-files';
@@ -27,7 +28,9 @@ export class RemotePunchApi implements PunchServer {
   }
 
   /** Safe to repeat: the server stores each client_event_id only once. */
-  submitPunch(draft: PunchDraft, isOffline: boolean): Promise<ServerPunch> {
+  async submitPunch(draft: PunchDraft, isOffline: boolean): Promise<ServerPunch> {
+    // Which phone this is, so the server can notice a punch from someone else's. Left out if unknown.
+    const deviceId = await getDeviceId();
     return request('POST', '/api/punches', {
       site_id: draft.siteId,
       type: draft.type,
@@ -38,6 +41,7 @@ export class RemotePunchApi implements PunchServer {
       accuracy_m: draft.accuracyM,
       is_mock: draft.isMock,
       is_offline: isOffline,
+      ...(deviceId ? { device_id: deviceId } : {}),
     });
   }
 

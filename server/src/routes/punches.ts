@@ -8,6 +8,7 @@ import { HttpError } from '../http/http-error.ts';
 import {
   readBoolean,
   readOptionalNumber,
+  readOptionalText,
   readPathParam,
   readRequiredChoice,
   readRequiredNumber,
@@ -97,6 +98,8 @@ punchesRouter.post('/punches', requireSession, generalLimit, async (req, res) =>
   const accuracy = readOptionalNumber(req.body, 'accuracy_m', 0, 1_000_000);
   const isMock = readBoolean(req.body, 'is_mock', false);
   const isOffline = readBoolean(req.body, 'is_offline', false);
+  // Optional: punches queued by an older copy of the app do not have it.
+  const deviceId = readOptionalText(req.body, 'device_id', MAX_TEXT_LENGTH);
 
   try {
     const punch = await withUserContext(userId, async (client) => {
@@ -111,8 +114,8 @@ punchesRouter.post('/punches', requireSession, generalLimit, async (req, res) =>
         `SELECT clock_punch(
            p_membership => $1, p_site => $2, p_type => $3, p_client_event_id => $4,
            p_device_time => $5, p_latitude => $6, p_longitude => $7, p_accuracy_m => $8,
-           p_is_mock => $9, p_is_offline => $10, p_selfie_path => $11)`,
-        [me.id, siteId, type, clientEventId, deviceTime, latitude, longitude, accuracy, isMock, isOffline, storedSelfiePath],
+           p_is_mock => $9, p_is_offline => $10, p_selfie_path => $11, p_device_id => $12)`,
+        [me.id, siteId, type, clientEventId, deviceTime, latitude, longitude, accuracy, isMock, isOffline, storedSelfiePath, deviceId],
       );
       const saved = await client.query(
         `SELECT ${PUNCH_COLUMNS}, org_id FROM punches WHERE membership_id = $1 AND client_event_id = $2`,

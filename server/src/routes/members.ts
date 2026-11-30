@@ -26,7 +26,7 @@ membersRouter.get('/members', requireSession, async (_req, res) => {
     // Row-level security already limits this to the caller's organisation;
     // the org_id filter makes the intent obvious to the reader.
     const result = await client.query(
-      `SELECT m.id, m.role, m.status, m.joined_at, p.full_name
+      `SELECT m.id, m.role, m.status, m.joined_at, p.full_name, m.device_id IS NOT NULL AS has_phone
          FROM memberships m
          JOIN profiles p ON p.id = m.user_id
         WHERE m.org_id = $1
@@ -84,4 +84,32 @@ membersRouter.patch('/members/:membershipId', requireSession, async (req, res) =
   });
 
   res.json({ message: 'Member updated.' });
+});
+
+/**
+ * POST /api/members/:membershipId/reset-phone forgets the phone a member
+ * punches from, so the next phone they use becomes theirs. For when someone
+ * gets a new phone. Admins and managers.
+ */
+membersRouter.post('/members/:membershipId/reset-phone', requireSession, async (req, res) => {
+  const userId: string = res.locals.userId;
+  const membershipId = readPathParam(req.params.membershipId);
+
+  const wasReset = await withUserContext(userId, async (client) => {
+    const me = await findCurrentMembership(client, userId);
+    if (!me || !canManageOrganisation(me.role)) {
+      throw new HttpError(403, 'Only admins and managers can reset a phone.');
+    }
+    // The member must be in the caller's own organisation; the database function checks again.
+    const result = await client.query<{ was_reset: boolean }>(
+      `SELECT reset_member_device(m.id) AS was_reset FROM memberships m WHERE m.id::text = $1 AND m.org_id = $2`,
+      [membershipId, me.org_id],
+    );
+    return result.rows[0]?.was_reset === true;
+  });
+
+  if (!wasReset) {
+    throw new HttpError(404, 'This member was not found.');
+  }
+  res.json({ message: 'The next phone they clock in from will become theirs.' });
 });

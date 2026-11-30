@@ -34,6 +34,8 @@ export type Member = {
   role: MemberRole;
   status: MemberStatus;
   joined_at: string;
+  /** True once the person has clocked in from a phone, which is then remembered as theirs. */
+  has_phone: boolean;
 };
 
 export function fetchMyProfile(): Promise<Profile> {
@@ -430,4 +432,9 @@ export function fetchAttendanceRules(): Promise<AttendanceRules> {
 
 export function saveAttendanceRules(rules: AttendanceRules): Promise<AttendanceRules> {
   return request('PUT', '/api/organisations/rules', rules);
+}
+
+/** Forgets the phone a member clocks in from, so their next phone becomes theirs. */
+export function resetMemberPhone(membershipId: string): Promise<void> {
+  return request('POST', `/api/members/${membershipId}/reset-phone`);
 }
