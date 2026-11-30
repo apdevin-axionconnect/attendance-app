@@ -1,3 +1,5 @@
+import { fileURLToPath } from 'node:url';
+
 import { toNodeHandler } from 'better-auth/node';
 import express, { type NextFunction, type Request, type Response } from 'express';
 import pg from 'pg';
@@ -48,6 +50,30 @@ app.disable('x-powered-by');
 // Sign-up, sign-in, sign-out and session endpoints. Mounted before
 // express.json() because Better Auth reads the request body itself.
 app.all('/api/auth/*splat', toNodeHandler(auth));
+
+/**
+ * The read-only admin page (server/web). It is served from the API's own
+ * address, so the browser sends the same session cookie the API checks and
+ * no cross-site access has to be opened up.
+ *
+ * The headers tell the browser to run only the page's own script file (no
+ * inline script, nothing from other sites), never to show the page inside
+ * another site's frame, and not to keep a copy.
+ */
+const ADMIN_PAGE_HEADERS: Record<string, string> = {
+  'Content-Security-Policy':
+    "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; " +
+    "form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'no-referrer',
+  'Cache-Control': 'no-store',
+};
+app.use(
+  '/admin',
+  express.static(fileURLToPath(new URL('../web/', import.meta.url)), {
+    setHeaders: (res) => res.set(ADMIN_PAGE_HEADERS),
+  }),
+);
 
 // Used by hosting platforms and uptime checks to see that the server is alive.
 app.get('/api/health', (_req, res) => {

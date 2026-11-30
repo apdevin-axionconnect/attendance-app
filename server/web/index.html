@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Attendance: admin view</title>
+    <link rel="stylesheet" href="admin.css" />
+  </head>
+  <body>
+    <!--
+      A read-only page for admins and managers on a computer: who is in right
+      now, and the monthly report. It uses the same API and the same sign-in
+      as the phone app, so it can show nothing the app could not. Every change
+      (approving, editing, adding) is still made in the app.
+    -->
+    <header class="top">
+      <h1>Attendance</h1>
+      <span id="organisation" class="muted"></span>
+      <button id="sign-out" class="quiet" type="button" hidden>Sign out</button>
+    </header>
+
+    <main>
+      <p id="notice" class="notice" role="alert" hidden></p>
+
+      <form id="sign-in" class="card narrow" hidden>
+        <h2>Sign in</h2>
+        <p class="muted">Use the email and password you use in the app. This page is for admins and managers.</p>
+        <label for="email">Email</label>
+        <input id="email" type="email" autocomplete="email" required />
+        <label for="password">Password</label>
+        <input id="password" type="password" autocomplete="current-password" required />
+        <button type="submit">Sign in</button>
+      </form>
+
+      <section id="dashboard" hidden>
+        <div class="card">
+          <div class="row">
+            <h2>Who is in</h2>
+            <button id="refresh" class="quiet" type="button">Refresh</button>
+          </div>
+          <div id="counts" class="counts"></div>
+          <table>
+            <thead>
+              <tr><th scope="col">Name</th><th scope="col">Now</th><th scope="col">Since</th></tr>
+            </thead>
+            <tbody id="board"></tbody>
+          </table>
+          <p id="flagged" class="muted"></p>
+        </div>
+
+        <div class="card">
+          <div class="row">
+            <h2>Monthly report</h2>
+            <span>
+              <label for="month" class="inline">Month</label>
+              <input id="month" type="month" />
+            </span>
+          </div>
+          <table>
+            <thead>
+              <tr>
+                <th scope="col">Name</th><th scope="col">Contractor</th>
+                <th scope="col" class="number">Present</th><th scope="col" class="number">Late</th>
+                <th scope="col" class="number">Half</th><th scope="col" class="number">Absent</th>
+                <th scope="col" class="number">Leave</th><th scope="col" class="number">Hours</th>
+                <th scope="col" class="number">Overtime</th>
+              </tr>
+            </thead>
+            <tbody id="report"></tbody>
+          </table>
+          <button id="download" class="quiet" type="button">Download as CSV</button>
+        </div>
+      </section>
+    </main>
+
+    <script src="admin.js"></script>
+  </body>
+</html>
