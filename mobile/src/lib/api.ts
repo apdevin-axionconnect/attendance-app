@@ -341,3 +341,46 @@ export function fetchFaceEnrolment(): Promise<FaceEnrolment> {
 export function deleteFaceEnrolment(): Promise<void> {
   return request('DELETE', '/api/face');
 }
+
+// ---------------------------------------------------------------------
+// Correction requests: asking for a missed punch to be added
+// ---------------------------------------------------------------------
+
+export type CorrectionStatus = 'pending' | 'approved' | 'rejected';
+
+export type Correction = {
+  id: string;
+  type: PunchType;
+  /** The time the person says the punch should have been made. */
+  punched_at: string;
+  reason: string;
+  status: CorrectionStatus;
+  created_at: string;
+  site_name: string;
+};
+
+/** A request as an admin sees it, with the name of the person asking. */
+export type PendingCorrection = Correction & {
+  full_name: string;
+};
+
+export function requestCorrection(correction: {
+  site_id: string;
+  type: PunchType;
+  punched_at: string;
+  reason: string;
+}): Promise<void> {
+  return request('POST', '/api/corrections', correction);
+}
+
+export function fetchMyCorrections(): Promise<Correction[]> {
+  return request('GET', '/api/corrections/mine');
+}
+
+export function fetchPendingCorrections(): Promise<PendingCorrection[]> {
+  return request('GET', '/api/corrections/pending');
+}
+
+export function decideCorrection(correctionId: string, status: 'approved' | 'rejected'): Promise<void> {
+  return request('PATCH', `/api/corrections/${correctionId}`, { status });
+}

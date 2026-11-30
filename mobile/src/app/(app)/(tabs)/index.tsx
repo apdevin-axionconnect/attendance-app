@@ -216,6 +216,7 @@ export default function HomeScreen() {
       {week && <WeekHoursCard days={week} todayDate={todayDate} todayMinutes={workedMinutesSoFar(today, now, todayDate)} />}
 
       <Button label="See my month" variant="secondary" onPress={() => router.push('/my-attendance')} />
+      <Button label="Missed a punch?" variant="secondary" onPress={() => router.push('/corrections')} />
     </Screen>
   );
 }

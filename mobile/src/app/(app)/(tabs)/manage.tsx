@@ -22,6 +22,12 @@ const MANAGE_LINKS: ManageLink[] = [
   { title: 'Shifts', subtitle: 'Working hours and who is on them', icon: 'time-outline', href: '/shifts' },
   { title: 'Reports', subtitle: 'Monthly attendance and CSV export', icon: 'bar-chart-outline', href: '/reports' },
   { title: 'Leave requests', subtitle: 'Approve or reject time off', icon: 'calendar-outline', href: '/leave-approvals' },
+  {
+    title: 'Correction requests',
+    subtitle: 'Add a punch someone missed',
+    icon: 'create-outline',
+    href: '/correction-approvals',
+  },
 ];
 
 /** Admin and manager tab: one menu for everything that sets up the organisation. */
