@@ -104,6 +104,22 @@ None of this can be checked by the automated tests; it needs a real phone.
 - [ ] As an admin on the smallest phone you have, all five tab icons sit inside the bar.
 - [ ] Turn on "Reduce motion" in the phone's accessibility settings and reopen the app. Cards appear without springing.
 - [ ] With a screen reader on (TalkBack or VoiceOver), "Clock in" is announced as a button and double-tapping it opens the camera.
+## 10. Features added from the Truein comparison
+
+- [ ] B: Home, "Missed a punch?". Ask for a clock-out yesterday at 18:00 with a reason. It appears under "Your requests" as waiting.
+- [ ] A: Manage, Correction requests. Approve it. B's request shows Approved, and A's report for that day now counts it.
+- [ ] A manager asks for a correction for themselves and tries to approve it. The app refuses and says to ask an admin.
+- [ ] A: Live tab. With two sites, chips for each site appear; choosing one lists only the people assigned there.
+- [ ] A: Reports, Week. The heading shows Monday to Sunday, the arrows move one week, and Export CSV names the file with both dates.
+- [ ] A: Manage, Attendance rules. Change the half-day share to 75 and save. Leave and come back: 75 is still there.
+- [ ] A (admin only): Manage, Export keys. Create a key; it is shown once. From a computer, call `/api/v1/timesheets?from=...&to=...` with `Authorization: Bearer <key>`: days come back. Switch the key off: the same call is refused.
+- [ ] B: sign in on a second phone and clock in. The punch is saved but flagged "Different phone".
+- [ ] A: Team, tap B, "Reset phone". B's next clock-in from the second phone is accepted.
+- [ ] A: Manage, Contractors. Add one with a limit of 1, switch B on, then try to switch a second person on: the limit message appears.
+- [ ] A: Reports. Choose the contractor: only B is listed, with "From <contractor>" under the name.
+- [ ] A: Shifts, open a shift, "Put everyone on this shift". Everyone's switch is on.
+- [ ] On a computer on the same network, open `http://<server address>:3000/admin/`. Sign in as A: the board and the monthly report show. Sign in as B: the page says it is for admins and managers.
+
 ## After the run
 
 - [ ] In `server/`, run `npm run check:security`. Every line says `ok`, including "Zero duplicate punches".

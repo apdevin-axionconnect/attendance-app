@@ -12,65 +12,47 @@ this app does today, so the gaps are plain.
 compared. Truein's product itself was not used, so how well each feature works
 there is not judged.
 
+**What "built" means here:** the feature has server and screen tests that pass.
+None of it has been run on a physical phone yet; see
+`docs/manual-test-script.md`.
+
 ## Feature by feature
 
 | Truein feature | This app | Notes |
 | --- | --- | --- |
-| Selfie clock-in with face recognition | **Yes** | A selfie is taken at clock-in and compared with the enrolled face. |
-| Block the punch at once on a face mismatch | **Partly** | The punch is saved, then flagged for an admin within about a minute. It is not refused on the spot. |
-| GPS geofencing, clock in only at approved sites | **Yes** | Outside the area the punch is still saved but flagged, by design. |
-| Multiple sites | **Yes** | People are assigned to sites; the nearest is used. |
-| Offline attendance with later sync | **Yes** | Saved on the phone, sent once, flagged if it arrives late. |
-| Multiple in/out and break tracking | **Yes** | Breaks are left out of worked time. |
-| Shifts with grace periods | **Yes** | One shift per person at a time. |
-| Shift rosters, rotations, bulk assignment | No | |
-| Overtime, late and half-day rules | **Partly** | Late, half day, absent and overtime are worked out. The rules are fixed, not the "70+ configurable policies" Truein describes. |
-| Automated timesheet and payroll-ready reports | **Partly** | Monthly report with CSV export. No daily or weekly export. |
-| Payroll and HRMS integration | No | CSV only. |
-| Leave management with approval | **Yes** | |
-| Staff self-service: see my attendance | **Yes, added today** | "My attendance" month view, weekly hours on Home. |
-| Staff self-service: see my shift | **Yes, added today** | Shown under the person's name on Home. |
-| Staff self-service: ask to correct a missed punch (regularisation) | No | The largest gap for daily use. See below. |
-| Real-time dashboard across sites | **Partly** | Live "who is in" board for the whole organisation. No per-site view. |
-| Review of flagged entries | **Yes** | With selfie, distance, reason, and who decided. |
-| Anomaly detection (impossible travel, overtime spikes) | **Partly** | Flags fake GPS, outside the area, no selfie, clock mismatch, late sync and face mismatch. No travel or overtime patterns. |
-| Kiosk mode: one shared tablet at the gate | No | Needs recognising a face among everyone, not checking one person's. |
-| Restrict clock-in to approved devices | No | |
-| Contractor agencies, headcount limits, contractor-wise reports | No | |
-| Bulk onboarding from a spreadsheet | No | People join with an invite code. |
-| Government ID and document expiry capture | No | |
-| Face mask screening | No | |
-| Web dashboard for admins | No | The admin screens are in the phone app. |
-| Push notifications | **Yes** | Leave decisions and clock-out reminders. |
-
-## Built from this comparison
-
-Two self-service gaps were closed because they needed no change to the
-database:
-
-- **My attendance** (`mobile/src/app/(app)/my-attendance.tsx`,
-  `GET /api/attendance/month`): a month calendar coloured by how each day went,
-  with totals and hours.
-- **My shift** (`GET /api/my-shift`): the person's shift name and hours on Home.
+| Selfie clock-in with face recognition | **Built** | A selfie is taken at clock-in and compared with the enrolled face. |
+| Refuse a punch on a face mismatch | **Built, as an option** | Each organisation chooses: flag for review (default) or reject at once. Offline punches and a face service that is down cannot be refused on the spot; those are flagged. |
+| GPS geofencing, clock in only at approved sites | **Built** | Outside the area the punch is saved but flagged, by design. |
+| Multiple sites | **Built** | |
+| Offline attendance with later sync | **Built** | |
+| Multiple in/out and break tracking | **Built** | |
+| Shifts with grace periods | **Built** | |
+| Bulk shift assignment | **Built** | "Put everyone on this shift", or a list of people in one request. |
+| Shift rosters and rotations | **Not built** | A person is on one shift until moved. No day-by-day roster, no automatic rotation, no planning ahead. |
+| Overtime, late and half-day rules | **Partly built** | Three rules per organisation: half-day threshold, overtime grace, face-mismatch action. Truein describes "70+ configurable policies". |
+| Automated timesheet and payroll-ready reports | **Built** | Monthly or weekly, per site and per contractor, with CSV export. |
+| Payroll and HRMS integration | **Partly built** | A keyed, read-only timesheet export any system can call (`GET /api/v1/timesheets`). No ready-made connector for a named payroll product. |
+| Leave management with approval | **Built** | |
+| Staff self-service: my attendance, my shift | **Built** | Month calendar, weekly hours, shift on Home. |
+| Staff self-service: correct a missed punch | **Built** | Request, approval, and an audit mark on the punch that results. |
+| Real-time dashboard across sites | **Built** | Live board, filterable by site. |
+| Review of flagged entries | **Built** | |
+| Anomaly detection | **Partly built** | Flags fake GPS, outside the area, no selfie, clock mismatch, late sync, face mismatch and a different phone. No "impossible travel" or overtime-spike detection. |
+| Restrict clock-in to the person's own device | **Built** | The first phone is remembered; another is flagged; an admin can reset it. |
+| Contractor agencies, headcount limits, contractor-wise reports | **Partly built** | Contractors, who comes from each, a headcount limit, and reports per contractor. No agency supervisor login, no pay rates, no daily clock-in caps. |
+| Web dashboard for admins | **Partly built** | A read-only page at `/admin`: who is in and the monthly report. Every change is still made in the app. |
+| Push notifications | **Built** | |
+| Kiosk mode: one shared tablet at the gate | **Not built** | See below. |
+| Bulk onboarding from a spreadsheet | **Not built** | See below. |
+| Government ID and document expiry capture | **Not built** | See below. |
+| Face mask screening | **Not built** | See below. |
 
 ## Not built, and why
 
-None of these is built. The first three are small; the first needs a new
-database table, which means a change to the live database that should be agreed
-first, and the other two need none and are simply not done yet. The rest are
-projects of their own.
-
-| Gap | What it needs | Rough size |
-| --- | --- | --- |
-| Attendance correction requests | One new table, two routes, a request screen and an approval screen | Small: about a day |
-| Per-site live board and report | A site filter on two existing routes and screens | Small |
-| Weekly and date-range export | One route and a date picker on Reports | Small |
-| Refuse a punch on face mismatch | Checking the face before saving. Fails closed when the face service is down, which needs a decision. | Medium |
-| Shift rosters and rotations | New roster table, a planning screen, changes to the daily roll-up | Medium |
-| Configurable policies | Policy settings per organisation, read by both the roll-up and the app's policy engine | Medium |
-| Device restriction | Recording a device per person and a rule in `clock_punch` | Medium |
-| Contractor agencies | New tables, a role for agency supervisors, report grouping, headcount limits | Large |
-| Kiosk mode | Finding one face among many (a different face-matching method), a kiosk login, tablet layout | Large |
-| Web dashboard | A separate web application | Large |
-| Payroll and HRMS integration | A public API with keys, per integration | Large, per system |
-| Bulk onboarding, ID capture, mask screening | Import screens, document storage with retention rules, a second model | Medium each |
+| Gap | Why it was left |
+| --- | --- |
+| Kiosk mode | It needs to find one face among everyone in the organisation, which gives far more false matches than checking one person's selfie against their own face. Doing it responsibly means measuring a new threshold on real faces and adding a "not me" step. That cannot be validated without people to test it on. |
+| Government ID capture | These documents are more sensitive than selfies. Storing them needs decisions that are the organisation's to make: how long they are kept, who may open them, and what happens when someone leaves. |
+| Bulk onboarding | People create their own account and password, so the app cannot create accounts on their behalf. A pre-approved list (name, site, shift) applied when each person joins is possible and not yet done. |
+| Face mask screening | It needs a mask-detection model. The project has none. |
+| Shift rosters and rotations | A day-by-day roster changes the daily roll-up, the heart of the reports. It deserves its own piece of work with the two rule engines kept in step. |

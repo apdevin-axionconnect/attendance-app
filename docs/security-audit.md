@@ -178,3 +178,39 @@ them is enforced by the API only.
 - The app has not been run on a physical phone, so nothing device-specific has been tested.
 - Hosting, TLS certificates, backups and the Neon account's own access controls.
 - Denial of service at the network level.
+
+## Features added after the audit
+
+**Date:** 30 November 2026. These were built after the review above and have
+not had an independent security review of their own. Each was written with the
+audit's findings in mind; the controls and the tests that hold them are listed
+so a reviewer knows where to start.
+
+| Feature | What could go wrong | Control | Test |
+| --- | --- | --- | --- |
+| Correction requests | A punch invented without approval; a manager approving their own | The app's database role cannot update a request. Only `decide_correction` can, and it checks who is asking. The punch it adds is marked "manual correction" with the approver. | `corrections.test.ts` |
+| Timesheet export keys | A leaked key; reading another organisation | Only a SHA-256 fingerprint is stored and the key is shown once. A key is read-only, tied to one organisation, limited to 92 days per call and 60 calls a minute, and can be switched off. Only admins manage keys. | `export.test.ts` |
+| Attendance rules | A manager quietly changing how days are judged | Only an admin can change them; values are range-checked in the route and by database constraints. | `rules.test.ts` |
+| One phone per person | Clocking in for a friend on a shared login | The first phone is remembered; a punch from another is flagged. Reset is for admins and managers only. | `device.test.ts` |
+| Contractors | Passing the headcount limit; reaching into another organisation | Who a member comes from is changed only through `set_member_contractor`, which locks the contractor while it counts. | `contractors.test.ts` |
+| Site and contractor filters | An id from another organisation | Every query still starts from the caller's own organisation, so a foreign id matches nobody. Ids are shape-checked before they reach the database. | `review-and-reports.test.ts`, `read-body.test.ts` |
+| Admin web page | Script injection; the page shown inside another site | Served from the API's own address with a content security policy that allows only its own script file and forbids framing. Everything is written to the page as text. It only reads. | `web-page.test.ts` |
+
+**Still open, new with these features**
+
+- **The device id is not proof of a device.** It is a random value the app
+  stores; a modified app could send someone else's. It raises the effort to
+  share a login, no more. On Android it is also lost on reinstall, which flags
+  the next punch until an admin resets the phone.
+- **An export key gives every member's hours for the organisation.** There is
+  no way yet to limit a key to one site or to hide names.
+- **The admin page uses the app's session cookie.** It is only as safe as the
+  address it is served on. Until the server is behind HTTPS, use it on a
+  trusted network only.
+- **A correction can be approved for any time in the last 30 days.** Nothing
+  checks it against the person's other punches; that judgement is the
+  approver's.
+- **Migrations 008 to 012 were applied directly to the live database.** There
+  is still no separate test database (`TEST_DATABASE_URL` points at the live
+  one). Each migration only adds things, and the tests clean up after
+  themselves, but a test branch is the first thing to set up before more work.

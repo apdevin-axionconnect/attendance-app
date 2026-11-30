@@ -138,6 +138,20 @@ an Android app with the package name `com.attendance.app`, download
    `.github/workflows/keep-alive.yml` pings the API every 10 minutes; set the
    repository variable `API_URL` to switch it on.
 
+## Admin web page and payroll export
+
+- **Admin page:** open `http://<server address>:3000/admin/` in a browser and
+  sign in with an admin or manager account. It shows who is in and the monthly
+  report, and it only reads; changes are made in the app. Open it at the same
+  address the server is set up with (`BETTER_AUTH_URL`), or the sign-in is refused.
+- **Payroll export:** an admin creates a key under Manage, Export keys. Another
+  system then calls
+  `GET /api/v1/timesheets?from=YYYY-MM-DD&to=YYYY-MM-DD` with the header
+  `Authorization: Bearer <key>` and receives one line per person per closed day
+  (up to 92 days per call).
+
+`docs/truein-comparison.md` lists what is built, partly built and not built.
+
 ## Checks
 
 | Command                  | Where     | What it does                                                    |
