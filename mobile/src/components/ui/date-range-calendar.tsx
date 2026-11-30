@@ -51,7 +51,7 @@ export function DateRangeCalendar({ startDate, endDate, onChange, minimumDate }:
           onPress={() => setMonth(addMonths(month, -1))}
           disabled={isEarliestMonth}
         />
-        <Text style={typography.heading}>{formatMonth(month)}</Text>
+        <Text style={[typography.heading, styles.monthName]}>{formatMonth(month)}</Text>
         <MonthArrow icon="chevron-forward" label="Next month" onPress={() => setMonth(addMonths(month, 1))} />
       </View>
 
@@ -109,7 +109,10 @@ function DayCell({ day, isEdge, isBetween, disabled, onPress }: DayCellProps) {
       accessibilityLabel={day}
       accessibilityState={{ selected: isEdge || isBetween, disabled }}
       style={[styles.cell, styles.day, isBetween && styles.dayBetween, isEdge && styles.dayEdge]}>
-      <Text style={[styles.dayNumber, disabled && styles.dayNumberDisabled, isEdge && styles.dayNumberEdge]}>
+      <Text
+        style={[styles.dayNumber, disabled && styles.dayNumberDisabled, isEdge && styles.dayNumberEdge]}
+        // A day cell cannot grow, so the number stops growing before it would be cut off.
+        maxFontSizeMultiplier={1.4}>
         {dayOfMonth}
       </Text>
     </Pressable>
@@ -175,6 +178,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  monthName: {
+    flex: 1,
+    textAlign: 'center',
+  },
   arrow: {
     width: MIN_TOUCH_SIZE,
     height: MIN_TOUCH_SIZE,
@@ -191,7 +198,7 @@ const styles = StyleSheet.create({
     textAlign: 'center',
   },
   day: {
-    height: MIN_TOUCH_SIZE - spacing.xs,
+    height: MIN_TOUCH_SIZE,
     alignItems: 'center',
     justifyContent: 'center',
     borderRadius: radius.pill,

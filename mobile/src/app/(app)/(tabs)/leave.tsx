@@ -15,15 +15,24 @@ import { TextField } from '@/components/ui/text-field';
 import { fetchMyLeave, requestLeave } from '@/lib/api';
 import { toIsoDate } from '@/lib/format';
 import { useAsyncData } from '@/lib/use-async-data';
+import { useNow } from '@/lib/use-now';
 import { spacing, typography } from '@/theme/tokens';
+
+const TODAY_REFRESH_MS = 60_000;
 
 /** Everyone's tab for time off: ask for leave and see how past requests went. */
 export default function LeaveScreen() {
   const { data: requests, error, isLoading, reload } = useAsyncData(fetchMyLeave);
   // Both written "YYYY-MM-DD", the form the calendar and the API use.
-  const [today] = useState(() => toIsoDate(new Date()));
-  const [startDate, setStartDate] = useState(today);
-  const [endDate, setEndDate] = useState(today);
+  // This tab stays open for days, so "today" is re-read every minute rather than once.
+  const today = toIsoDate(useNow(TODAY_REFRESH_MS));
+  const [pickedStartDate, setStartDate] = useState(today);
+  const [pickedEndDate, setEndDate] = useState(today);
+  // A range picked before midnight can have slipped into the past by the time it is sent.
+  const startDate = pickedStartDate < today ? today : pickedStartDate;
+  const endDate = pickedEndDate < startDate ? startDate : pickedEndDate;
+  // Counts sent requests. The calendar is rebuilt after each one, so the next tap starts a new range.
+  const [sentCount, setSentCount] = useState(0);
   const [reason, setReason] = useState('');
   const [formError, setFormError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -52,6 +61,7 @@ export default function LeaveScreen() {
         reason: reason.trim(),
       });
       setReason('');
+      setSentCount(sentCount + 1);
       await reload();
     } catch (failure) {
       setFormError(failure instanceof Error ? failure.message : 'Could not send your request.');
@@ -74,7 +84,7 @@ export default function LeaveScreen() {
       <Card>
         <Text style={typography.heading}>New request</Text>
         <ErrorBanner message={formError} />
-        <DateRangeCalendar startDate={startDate} endDate={endDate} onChange={handleRangeChange} minimumDate={today} />
+        <DateRangeCalendar key={sentCount} startDate={startDate} endDate={endDate} onChange={handleRangeChange} minimumDate={today} />
         <Text style={typography.label}>{formatLeaveDates(startDate, endDate)}</Text>
         <TextField
           label="Reason (optional)"

@@ -44,6 +44,16 @@ leaveRouter.post('/leave', requireSession, leaveRequestLimit, async (req, res) =
 
   const { orgId, requesterName } = await withUserContext(userId, async (client) => {
     const me = await requireMembership(client, userId);
+
+    // "Today" is the organisation's. One day of slack covers a phone in a timezone behind it.
+    const timing = await client.query<{ is_past: boolean }>(
+      `SELECT $1::date < (now() AT TIME ZONE $2)::date - 1 AS is_past`,
+      [startDate, me.timezone],
+    );
+    if (timing.rows[0].is_past) {
+      throw new HttpError(400, 'Leave cannot start in the past.');
+    }
+
     await client.query(
       `INSERT INTO leave_requests (org_id, membership_id, start_date, end_date, reason)
        VALUES ($1, $2, $3, $4, $5)`,

@@ -1,6 +1,6 @@
 import * as Crypto from 'expo-crypto';
 import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { ClockCard } from '@/components/clock-card';
@@ -15,7 +15,7 @@ import { EmptyState } from '@/components/ui/empty-state';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { LoadState } from '@/components/ui/load-state';
 import { Screen } from '@/components/ui/screen';
-import { fetchMySites, fetchMyWeek } from '@/lib/api';
+import { fetchMyShift, fetchMySites, fetchMyWeek } from '@/lib/api';
 import { tapError, tapSuccess } from '@/lib/haptics';
 import { authClient } from '@/lib/auth-client';
 import { toIsoDate } from '@/lib/format';
@@ -52,16 +52,25 @@ export default function HomeScreen() {
   const { data: week, reload: reloadWeek } = useAsyncData(fetchMyWeek, {
     cacheKey: `my-week:${session?.user.id ?? ''}`,
   });
+  // The person's shift, shown under their name. Left out if they are on none or it cannot be loaded.
+  const { data: shift } = useAsyncData(fetchMyShift, { cacheKey: `my-shift:${session?.user.id ?? ''}` });
   const now = useNow(HOURS_REFRESH_MS);
   const todayDate = toIsoDate(now);
 
-  // At midnight the date changes: fetch the week again, so yesterday's bar
-  // gets its final figure and a new week starts on Monday.
-  useEffect(() => {
-    reloadWeek();
-  }, [todayDate, reloadWeek]);
   const { location, retry: retryLocation } = useLiveLocation();
   const { today, isLoaded, pendingCount, isSyncing, recordPunch, syncNow, refresh: refreshPunches } = usePunches();
+  // At midnight the date changes: fetch the week and today's punches again,
+  // so a new day (and on Monday a new week) starts clean. Nothing is fetched
+  // when Home first opens, because both were loaded a moment ago.
+  const loadedForDate = useRef(todayDate);
+  useEffect(() => {
+    if (loadedForDate.current !== todayDate) {
+      loadedForDate.current = todayDate;
+      reloadWeek();
+      refreshPunches();
+    }
+  }, [todayDate, reloadWeek, refreshPunches]);
+
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [busyPunch, setBusyPunch] = useState<PunchType | null>(null);
   const [punchError, setPunchError] = useState<string | null>(null);
@@ -137,6 +146,11 @@ export default function HomeScreen() {
           <Text style={typography.bodyMuted}>{membership.org_name}</Text>
           <RoleBadge role={membership.role} />
         </View>
+        {shift && (
+          <Text style={typography.caption}>
+            {shift.name} shift · {shift.start_time} to {shift.end_time}
+          </Text>
+        )}
       </View>
 
       <LoadState isLoading={isLoading} error={sites ? null : error} onRetry={reloadSites} />
@@ -199,7 +213,9 @@ export default function HomeScreen() {
         </Card>
       )}
 
-      {week && <WeekHoursCard days={week} todayDate={todayDate} todayMinutes={workedMinutesSoFar(today, now)} />}
+      {week && <WeekHoursCard days={week} todayDate={todayDate} todayMinutes={workedMinutesSoFar(today, now, todayDate)} />}
+
+      <Button label="See my month" variant="secondary" onPress={() => router.push('/my-attendance')} />
     </Screen>
   );
 }
@@ -219,6 +235,7 @@ const styles = StyleSheet.create({
   },
   organisation: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: spacing.sm,
   },

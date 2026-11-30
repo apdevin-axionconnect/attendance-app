@@ -16,13 +16,16 @@ const lightColors = {
   background: '#F5F5F6',
   surface: '#FFFFFF',
   surfaceMuted: '#ECEEF2',
+  /** Hairlines and dividers. Decoration only: nothing depends on seeing it. */
   border: '#E2E5EC',
+  /** The edge of a field or switch, and shapes that carry meaning. Dark enough to see (3:1). */
+  outline: '#808999',
   /** Dims the screen behind a bottom sheet. */
   overlay: 'rgba(17, 24, 39, 0.45)',
 
   text: '#111827',
-  textMuted: '#6B7280',
-  placeholder: '#9CA3AF',
+  textMuted: '#666C7A',
+  placeholder: '#677180',
 
   danger: '#B91C1C',
   dangerSoft: '#FEF2F2',
@@ -37,6 +40,8 @@ const lightColors = {
   onImage: '#FFFFFF',
   onImageSoft: 'rgba(255, 255, 255, 0.78)',
   onImageFaint: 'rgba(255, 255, 255, 0.16)',
+  /** Behind words laid over the camera picture, so they read on a bright background too. */
+  onImageScrim: 'rgba(8, 10, 16, 0.62)',
   /** The brand band's colour where its gradient cannot be drawn. */
   brandBand: '#1F2937',
 };
@@ -57,12 +62,13 @@ const darkColors: Palette = {
   background: '#0D1016',
   surface: '#181D27',
   surfaceMuted: '#222834',
-  border: '#2A3140',
+  border: '#343C4D',
+  outline: '#6B7385',
   overlay: 'rgba(0, 0, 0, 0.6)',
 
   text: '#F2F4F8',
   textMuted: '#9AA3B5',
-  placeholder: '#6B7385',
+  placeholder: '#7D8597',
 
   danger: '#F87171',
   dangerSoft: '#3B1A1A',
@@ -76,6 +82,7 @@ const darkColors: Palette = {
   onImage: '#FFFFFF',
   onImageSoft: 'rgba(255, 255, 255, 0.78)',
   onImageFaint: 'rgba(255, 255, 255, 0.16)',
+  onImageScrim: 'rgba(8, 10, 16, 0.62)',
   brandBand: '#1A1F2A',
 };
 

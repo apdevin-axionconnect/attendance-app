@@ -83,11 +83,14 @@ export default function LeaveApprovalsScreen() {
 }
 
 const styles = StyleSheet.create({
+  // Side by side when there is room; one above the other on a narrow phone or with large text.
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   action: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 120,
   },
 });

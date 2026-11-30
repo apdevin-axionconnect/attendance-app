@@ -42,7 +42,9 @@ export function CodeField({ label, value, onChangeText, length, error, ...inputP
                 isFocused && index === Math.min(shown.length, length - 1) && styles.boxCurrent,
                 error && styles.boxError,
               ]}>
-              <Text style={styles.character}>{shown[index] ?? ''}</Text>
+              <Text style={styles.character} maxFontSizeMultiplier={1.2}>
+                {shown[index] ?? ''}
+              </Text>
             </View>
           ))}
         </View>
@@ -50,7 +52,8 @@ export function CodeField({ label, value, onChangeText, length, error, ...inputP
         <TextInput
           {...inputProps}
           value={value}
-          onChangeText={onChangeText}
+          // Normal typing passes through untouched; only an over-long or padded paste is cut to fit.
+          onChangeText={(text) => onChangeText(text.length > length ? text.trim().slice(0, length) : text)}
           accessibilityLabel={label}
           autoCapitalize="characters"
           autoCorrect={false}
@@ -74,7 +77,7 @@ const styles = StyleSheet.create({
   },
   boxes: {
     flexDirection: 'row',
-    gap: spacing.sm,
+    gap: spacing.xs,
   },
   box: {
     flex: 1,
@@ -83,7 +86,7 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     borderRadius: spacing.md,
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: colors.outline,
     backgroundColor: colors.surface,
   },
   boxCurrent: {

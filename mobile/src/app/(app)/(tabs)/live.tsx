@@ -104,7 +104,6 @@ export default function LiveScreen() {
                   title={entry.full_name}
                   subtitle={entry.since ? `Since ${formatTime(entry.since)}` : undefined}
                   leading={<Avatar fullName={entry.full_name} />}
-                  trailing={<Badge label={STATE_BADGES[entry.state].label} tone={STATE_BADGES[entry.state].tone} />}
                   onPress={() =>
                     router.push({
                       pathname: '/member-day/[membershipId]',
@@ -128,8 +127,10 @@ function countInState(entries: BoardEntry[], state: BoardState): number {
 const styles = StyleSheet.create({
   header: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     justifyContent: 'space-between',
+    gap: spacing.sm,
     marginTop: spacing.lg,
   },
 });

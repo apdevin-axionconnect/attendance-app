@@ -17,6 +17,9 @@ type SwipeToDecideProps = {
 /** How far a row can be pulled to either side, in points. */
 const SWIPE_DISTANCE = 112;
 
+/** How far the row moves before the layer behind it is fully visible, in points. */
+const REVEAL_DISTANCE = 12;
+
 /**
  * Lets a row be swiped right to approve or left to reject, revealing which
  * one as it moves. It is a shortcut only: the row keeps its own buttons,
@@ -31,9 +34,16 @@ export function SwipeToDecide({ children, isEnabled, onApprove, onReject }: Swip
     onLeft: onReject,
   });
 
+  // The coloured layer behind the row appears only once the row has been pulled aside a little.
+  const behindOpacity = offset.interpolate({
+    inputRange: [-REVEAL_DISTANCE, 0, REVEAL_DISTANCE],
+    outputRange: [1, 0, 1],
+    extrapolate: 'clamp',
+  });
+
   return (
     <View>
-      <View style={styles.behind} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+      <Animated.View style={[styles.behind, { opacity: behindOpacity }]} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
         <View style={[styles.side, styles.approve]}>
           <Ionicons name="checkmark" size={22} color={colors.success} />
           <Text style={[styles.label, { color: colors.success }]}>Approve</Text>
@@ -42,7 +52,7 @@ export function SwipeToDecide({ children, isEnabled, onApprove, onReject }: Swip
           <Text style={[styles.label, { color: colors.danger }]}>Reject</Text>
           <Ionicons name="close" size={22} color={colors.danger} />
         </View>
-      </View>
+      </Animated.View>
 
       <Animated.View {...panHandlers} style={{ transform: [{ translateX: offset }] }}>
         {children}

@@ -64,7 +64,9 @@ const KNOB_MARGIN = spacing.xs;
 
 const styles = StyleSheet.create({
   track: {
-    height: KNOB_SIZE + KNOB_MARGIN * 2,
+    // A minimum, not a fixed height: with large text the words wrap and the track grows.
+    minHeight: KNOB_SIZE + KNOB_MARGIN * 2,
+    paddingVertical: KNOB_MARGIN,
     borderRadius: radius.pill,
     backgroundColor: colors.primarySoft,
     justifyContent: 'center',
@@ -77,8 +79,10 @@ const styles = StyleSheet.create({
     fontSize: 16,
     fontFamily: fonts.semibold,
     color: colors.primary,
+    textAlign: 'center',
     // Keeps the words clear of the place where the knob rests.
-    paddingLeft: KNOB_SIZE,
+    paddingLeft: KNOB_SIZE + KNOB_MARGIN * 2,
+    paddingRight: spacing.md,
   },
   knob: {
     position: 'absolute',

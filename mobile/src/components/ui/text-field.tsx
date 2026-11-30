@@ -56,7 +56,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     minHeight: MIN_TOUCH_SIZE + spacing.xs,
     borderWidth: 1.5,
-    borderColor: colors.border,
+    borderColor: colors.outline,
     borderRadius: radius.md,
     backgroundColor: colors.surface,
   },

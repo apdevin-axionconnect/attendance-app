@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ActivityIndicator, Modal, Pressable, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { Button } from '@/components/ui/button';
 import { sheetStyles } from '@/components/ui/confirm-sheet';
@@ -28,6 +28,13 @@ export function MemberActionsSheet({ member, onClose, onChanged }: MemberActions
   const [isConfirmingRemoval, setIsConfirmingRemoval] = useState(false);
 
   function handleClose() {
+    if (isSaving) {
+      return;
+    }
+    closeSheet();
+  }
+
+  function closeSheet() {
     setSaveError(null);
     setIsConfirmingRemoval(false);
     onClose();
@@ -39,7 +46,7 @@ export function MemberActionsSheet({ member, onClose, onChanged }: MemberActions
     try {
       await updateMember(memberId, change);
       onChanged();
-      handleClose();
+      closeSheet();
     } catch (error) {
       setSaveError(error instanceof Error ? error.message : 'Could not save the change.');
     }
@@ -51,7 +58,7 @@ export function MemberActionsSheet({ member, onClose, onChanged }: MemberActions
       <Pressable style={sheetStyles.backdrop} onPress={handleClose} accessibilityLabel="Close" />
 
       {member && isConfirmingRemoval && (
-        <View style={sheetStyles.sheet}>
+        <ScrollView style={sheetStyles.sheet} contentContainerStyle={sheetStyles.content}>
           <View style={sheetStyles.handle} />
           <Text style={typography.heading} accessibilityRole="header">
             Remove {member.full_name}?
@@ -67,11 +74,11 @@ export function MemberActionsSheet({ member, onClose, onChanged }: MemberActions
             loading={isSaving}
           />
           <Button label="Keep" variant="secondary" onPress={() => setIsConfirmingRemoval(false)} disabled={isSaving} />
-        </View>
+        </ScrollView>
       )}
 
       {member && !isConfirmingRemoval && (
-        <View style={sheetStyles.sheet}>
+        <ScrollView style={sheetStyles.sheet} contentContainerStyle={sheetStyles.content}>
           <View style={sheetStyles.handle} />
           <View style={styles.titleRow}>
             <Text style={[typography.heading, styles.title]}>{member.full_name}</Text>
@@ -116,7 +123,7 @@ export function MemberActionsSheet({ member, onClose, onChanged }: MemberActions
           )}
 
           <Button label="Close" variant="secondary" onPress={handleClose} />
-        </View>
+        </ScrollView>
       )}
     </Modal>
   );
@@ -142,7 +149,7 @@ function RoleOption({ role, isSelected, disabled, onPress }: RoleOptionProps) {
       <Ionicons
         name={isSelected ? 'radio-button-on' : 'radio-button-off'}
         size={22}
-        color={isSelected ? colors.primary : colors.placeholder}
+        color={isSelected ? colors.primary : colors.outline}
       />
       <View style={styles.roleText}>
         <Text style={typography.body}>{ROLE_LABELS[role]}</Text>

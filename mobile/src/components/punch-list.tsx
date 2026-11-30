@@ -44,12 +44,13 @@ function PunchRow({ punch, isLast }: { punch: PunchView; isLast: boolean }) {
       </View>
 
       <View style={[styles.text, !isLast && styles.textWithNext]}>
-        <Text style={typography.label}>{formatTime(punch.time)}</Text>
+        <View style={styles.heading}>
+          <Text style={typography.label}>{formatTime(punch.time)}</Text>
+          <Badge label={badge.label} tone={badge.tone} />
+        </View>
         <Text style={typography.body}>{PUNCH_LABELS[punch.type]}</Text>
         {note ? <Text style={styles.note}>{capitalise(note)}</Text> : null}
       </View>
-
-      <Badge label={badge.label} tone={badge.tone} />
     </View>
   );
 }
@@ -82,6 +83,13 @@ const styles = StyleSheet.create({
   text: {
     flex: 1,
     gap: spacing.xs,
+  },
+  heading: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.sm,
   },
   textWithNext: {
     paddingBottom: spacing.md,

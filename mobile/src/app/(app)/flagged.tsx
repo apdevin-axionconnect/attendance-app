@@ -37,10 +37,11 @@ export default function FlaggedScreen() {
     setSaveError(null);
     try {
       await reviewPunch(punch.id, status);
-      await reload();
     } catch (failure) {
       setSaveError(failure instanceof Error ? failure.message : 'Could not save your decision.');
     }
+    // Reloaded either way: after a failure the punch may already have been decided by another admin.
+    await reload();
     setDecidingId(null);
   }
 
@@ -139,17 +140,22 @@ export default function FlaggedScreen() {
 const styles = StyleSheet.create({
   evidence: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.md,
   },
   details: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 160,
     gap: spacing.xs,
   },
+  // Side by side when there is room; one above the other on a narrow phone or with large text.
   actions: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   action: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 120,
   },
 });

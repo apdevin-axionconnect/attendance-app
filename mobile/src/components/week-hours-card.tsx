@@ -78,11 +78,14 @@ const styles = StyleSheet.create({
   barSpace: {
     height: CHART_HEIGHT,
     alignSelf: 'stretch',
+    alignItems: 'center',
     justifyContent: 'flex-end',
   },
   bar: {
+    width: '100%',
+    maxWidth: 28,
     borderRadius: radius.pill,
-    backgroundColor: colors.surfaceMuted,
+    backgroundColor: colors.outline,
   },
   barToday: {
     backgroundColor: colors.primary,

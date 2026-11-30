@@ -21,7 +21,8 @@ AccessibilityInfo.isReduceMotionEnabled()
 
 /**
  * Raised rounded panel that groups related content. It springs up into
- * place when it first appears.
+ * place when it first appears. Only its position moves: the content is
+ * readable from the first frame, whatever happens to the animation.
  */
 export function Card({ children }: CardProps) {
   const [progress] = useState(() => new Animated.Value(prefersReducedMotion ? 1 : 0));
@@ -35,7 +36,7 @@ export function Card({ children }: CardProps) {
   const rise = progress.interpolate({ inputRange: [0, 1], outputRange: [RISE_DISTANCE, 0] });
 
   return (
-    <Animated.View style={[styles.card, { opacity: progress, transform: [{ translateY: rise }] }]}>
+    <Animated.View style={[styles.card, { transform: [{ translateY: rise }] }]}>
       {children}
     </Animated.View>
   );

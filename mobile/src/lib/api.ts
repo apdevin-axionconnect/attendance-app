@@ -254,6 +254,28 @@ export function fetchMyWeek(): Promise<WeekDay[]> {
   return request('GET', '/api/attendance/week');
 }
 
+export type DayStatus = 'present' | 'late' | 'half_day' | 'absent' | 'leave' | 'holiday' | 'week_off';
+
+/** One closed day of the signed-in person's own attendance. */
+export type MyDay = {
+  /** Written "YYYY-MM-DD". */
+  work_date: string;
+  status: DayStatus;
+  worked_minutes: number;
+};
+
+/** month is written "YYYY-MM". Days with no record yet are not in the list. */
+export function fetchMyMonth(month: string): Promise<MyDay[]> {
+  return request('GET', `/api/attendance/month?month=${month}`);
+}
+
+/** The shift the signed-in person is on today. Times are "HH:MM". */
+export type MyShift = Pick<Shift, 'name' | 'start_time' | 'end_time'>;
+
+export function fetchMyShift(): Promise<MyShift | null> {
+  return request('GET', '/api/my-shift');
+}
+
 // ---------------------------------------------------------------------
 // Leave (Exercise 8)
 // ---------------------------------------------------------------------

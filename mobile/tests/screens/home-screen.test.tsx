@@ -2,14 +2,14 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react-nativ
 import { router } from 'expo-router';
 
 import HomeScreen from '@/app/(app)/(tabs)/index';
-import { fetchMySites, type Membership, type Site } from '@/lib/api';
+import { fetchMyShift, fetchMySites, fetchMyWeek, type Membership, type Site } from '@/lib/api';
 import { authClient } from '@/lib/auth-client';
 import { useCurrentMembership, useMembership } from '@/lib/membership-context';
 import { usePunches } from '@/lib/punches/punches-context';
 import type { PunchView } from '@/lib/punches/types';
 import { type LiveLocation, useLiveLocation } from '@/lib/use-live-location';
 
-jest.mock('@/lib/api', () => ({ fetchMySites: jest.fn(), fetchMyWeek: jest.fn() }));
+jest.mock('@/lib/api', () => ({ fetchMySites: jest.fn(), fetchMyWeek: jest.fn(), fetchMyShift: jest.fn() }));
 jest.mock('@/lib/haptics', () => ({ tapSuccess: jest.fn(), tapError: jest.fn() }));
 jest.mock('@/lib/membership-context', () => ({ useCurrentMembership: jest.fn(), useMembership: jest.fn() }));
 jest.mock('@/lib/punches/punches-context', () => ({ usePunches: jest.fn() }));
@@ -184,6 +184,33 @@ describe('clocking from Home', () => {
     await fireEvent.press(screen.getByRole('button', { name: 'Start break' }));
 
     await waitFor(() => expect(mockRecordPunch).toHaveBeenCalledWith(expect.objectContaining({ isMock: true })));
+  });
+});
+
+describe('the shift line and the link to the month', () => {
+  test("the person's shift is shown under their organisation", async () => {
+    jest.mocked(fetchMyShift).mockResolvedValue({ name: 'Morning', start_time: '09:00', end_time: '17:00' });
+    await renderHome();
+
+    expect(await screen.findByText('Morning shift · 09:00 to 17:00')).toBeOnTheScreen();
+  });
+
+  test('someone on no shift sees no shift line, and the month button opens My attendance', async () => {
+    jest.mocked(fetchMyShift).mockResolvedValue(null);
+    await renderHome();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'See my month' }));
+
+    expect(screen.queryByText('shift ·', { exact: false })).toBeNull();
+    expect(router.push).toHaveBeenCalledWith('/my-attendance');
+  });
+});
+
+describe('the weekly hours', () => {
+  test('opening Home asks the server for the week once, not twice', async () => {
+    await renderHome();
+
+    expect(fetchMyWeek).toHaveBeenCalledTimes(1);
   });
 });
 

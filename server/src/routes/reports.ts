@@ -71,11 +71,39 @@ reportsRouter.get('/attendance/week', requireSession, async (_req, res) => {
        SELECT to_char(day.work_date, 'YYYY-MM-DD') AS work_date,
               COALESCE(d.worked_minutes, 0)::int AS worked_minutes
          FROM this_week
-        CROSS JOIN LATERAL generate_series(this_week.monday, this_week.monday + 6, interval '1 day') AS day(work_date)
+        -- Whole numbers added to a date stay a date, so no timezone or clock change can shift a day.
+        CROSS JOIN LATERAL (SELECT this_week.monday + step AS work_date FROM generate_series(0, 6) AS step) AS day
          LEFT JOIN attendance_days d
-                ON d.membership_id = $1 AND d.work_date = day.work_date::date
+                ON d.membership_id = $1 AND d.work_date = day.work_date
         ORDER BY day.work_date`,
       [me.id, me.timezone],
+    );
+    return result.rows;
+  });
+
+  res.json(days);
+});
+
+/**
+ * GET /api/attendance/month?month=YYYY-MM is the caller's own daily
+ * summaries for one month, oldest first: what kind of day each was and how
+ * long they worked. Days with no summary (not yet rolled up, or before they
+ * joined) are simply not in the list.
+ */
+reportsRouter.get('/attendance/month', requireSession, async (req, res) => {
+  const userId: string = res.locals.userId;
+  const firstDay = firstDayOfMonth(req.query.month);
+
+  const days = await withUserContext(userId, async (client) => {
+    const me = await requireMembership(client, userId);
+    const result = await client.query(
+      `SELECT to_char(work_date, 'YYYY-MM-DD') AS work_date, status, worked_minutes
+         FROM attendance_days
+        WHERE membership_id = $1
+          AND work_date >= $2::date
+          AND work_date <  $2::date + interval '1 month'
+        ORDER BY work_date`,
+      [me.id, firstDay],
     );
     return result.rows;
   });

@@ -21,6 +21,9 @@ type ScreenProps = {
 const ALL_EDGES: Edge[] = ['top', 'bottom', 'left', 'right'];
 const EDGES_BELOW_BANNER: Edge[] = ['bottom', 'left', 'right'];
 
+/** The widest the content gets. On a tablet it sits in a centred column instead of stretching. */
+export const CONTENT_MAX_WIDTH = 560;
+
 /** Room kept free at the bottom of tab screens: the floating bar plus the gap under it. */
 export const TAB_BAR_HEIGHT = 64;
 export const TAB_BAR_GAP = spacing.sm;
@@ -67,6 +70,9 @@ const styles = StyleSheet.create({
   },
   content: {
     flexGrow: 1,
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
     padding: spacing.lg,
     gap: spacing.lg,
   },

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import type { PoolClient } from 'pg';
 import pg from 'pg';
 
-import { requireManager } from '../db/memberships.ts';
+import { requireManager, requireMembership } from '../db/memberships.ts';
 import { withUserContext } from '../db/pool.ts';
 import { HttpError } from '../http/http-error.ts';
 import { readPathParam, readRequiredNumber, readRequiredText, readRequiredTime } from '../http/read-body.ts';
@@ -15,6 +15,34 @@ const MAX_GRACE_MINUTES = 120;
 const UNIQUE_VIOLATION = '23505';
 
 export const shiftsRouter = Router();
+
+/**
+ * GET /api/my-shift is the shift the caller is on today, or null if they
+ * have not been put on one. "Today" is the organisation's own date.
+ */
+shiftsRouter.get('/my-shift', requireSession, async (_req, res) => {
+  const userId: string = res.locals.userId;
+
+  const shift = await withUserContext(userId, async (client) => {
+    const me = await requireMembership(client, userId);
+    const result = await client.query(
+      `SELECT s.name,
+              to_char(s.start_time, 'HH24:MI') AS start_time,
+              to_char(s.end_time, 'HH24:MI')   AS end_time
+         FROM shift_assignments a
+         JOIN shifts s ON s.id = a.shift_id
+        WHERE a.membership_id = $1
+          AND a.effective_from <= (now() AT TIME ZONE $2)::date
+          AND (a.effective_to IS NULL OR a.effective_to >= (now() AT TIME ZONE $2)::date)
+        ORDER BY a.effective_from DESC
+        LIMIT 1`,
+      [me.id, me.timezone],
+    );
+    return result.rows[0] ?? null;
+  });
+
+  res.json(shift);
+});
 
 /** GET /api/shifts lists the organisation's shifts with how many people are on each. */
 shiftsRouter.get('/shifts', requireSession, async (_req, res) => {

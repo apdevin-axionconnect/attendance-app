@@ -113,6 +113,18 @@ describe('countWaiting', () => {
   });
 });
 
+/** A moment on the test computer's own clock, as the ISO text punches carry. */
+function localTime(year: number, month: number, day: number, hour: number, minute: number): string {
+  return new Date(year, month - 1, day, hour, minute).toISOString();
+}
+
+/** The calendar day, on the test computer's own clock, that an ISO time falls on. */
+function dayOf(isoTime: string): string {
+  const date = new Date(isoTime);
+  const twoDigits = (value: number) => String(value).padStart(2, '0');
+  return `${date.getFullYear()}-${twoDigits(date.getMonth() + 1)}-${twoDigits(date.getDate())}`;
+}
+
 describe('workedMinutesSoFar', () => {
   const day = [
     serverPunch({ client_event_id: 'a', type: 'in', punched_at: '2026-01-05T09:00:00.000Z' }),
@@ -123,20 +135,42 @@ describe('workedMinutesSoFar', () => {
   test('breaks are left out and an open session counts up to now', () => {
     const today = mergeTodayPunches(day, []);
 
-    expect(workedMinutesSoFar(today, new Date('2026-01-05T14:00:00.000Z'))).toBe(270);
+    expect(workedMinutesSoFar(today, new Date('2026-01-05T14:00:00.000Z'), dayOf('2026-01-05T09:00:00.000Z'))).toBe(270);
   });
 
   test('after clocking out the total stops growing', () => {
     const clockOut = serverPunch({ client_event_id: 'd', type: 'out', punched_at: '2026-01-05T15:30:00.000Z' });
     const today = mergeTodayPunches([...day, clockOut], []);
 
-    expect(workedMinutesSoFar(today, new Date('2026-01-05T20:00:00.000Z'))).toBe(360);
+    expect(workedMinutesSoFar(today, new Date('2026-01-05T20:00:00.000Z'), dayOf('2026-01-05T09:00:00.000Z'))).toBe(360);
   });
 
   test('a rejected punch is ignored, and no punches means no minutes', () => {
     const rejected = mergeTodayPunches([serverPunch({ status: 'rejected' })], []);
 
-    expect(workedMinutesSoFar(rejected, new Date('2026-01-05T14:00:00.000Z'))).toBe(0);
-    expect(workedMinutesSoFar([], new Date())).toBe(0);
+    expect(workedMinutesSoFar(rejected, new Date('2026-01-05T14:00:00.000Z'), dayOf('2026-01-05T09:00:00.000Z'))).toBe(0);
+    expect(workedMinutesSoFar([], new Date(), '2026-01-05')).toBe(0);
+  });
+
+  test("a shift that began yesterday is not counted again today: the server credits it to yesterday's bar", () => {
+    // Clocked in last night and still working; the server sends these along as "carry-over" punches.
+    const lastNight = localTime(2026, 1, 5, 22, 0);
+    const lunchToday = localTime(2026, 1, 6, 13, 0);
+    const overnight = mergeTodayPunches([serverPunch({ client_event_id: 'night', type: 'in', punched_at: lastNight })], []);
+
+    expect(workedMinutesSoFar(overnight, new Date(lunchToday), '2026-01-06')).toBe(0);
+  });
+
+  test('after an overnight shift ends, a new clock-in today counts from that clock-in only', () => {
+    const punches = mergeTodayPunches(
+      [
+        serverPunch({ client_event_id: 'n1', type: 'in', punched_at: localTime(2026, 1, 5, 22, 0) }),
+        serverPunch({ client_event_id: 'n2', type: 'out', punched_at: localTime(2026, 1, 6, 6, 0) }),
+        serverPunch({ client_event_id: 'd1', type: 'in', punched_at: localTime(2026, 1, 6, 21, 0) }),
+      ],
+      [],
+    );
+
+    expect(workedMinutesSoFar(punches, new Date(localTime(2026, 1, 6, 22, 30)), '2026-01-06')).toBe(90);
   });
 });

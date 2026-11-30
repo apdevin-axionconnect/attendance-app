@@ -233,6 +233,17 @@ describeWithDatabase('reviewing punches, shifts and reports', () => {
     expect(after.find((shift) => shift.name === 'Night')?.assigned_count).toBe(1);
   });
 
+  test('everyone can read the shift they are on; someone on no shift gets none', async () => {
+    const forStaff = await as(staff).get('/api/my-shift');
+    const forOutsider = await as(outsider).get('/api/my-shift');
+    const signedOut = await as(null).get('/api/my-shift');
+
+    expect(forStaff.body).toEqual({ name: 'Night', start_time: '22:00', end_time: '06:00' });
+    expect(forOutsider.status).toBe(200);
+    expect(forOutsider.body).toBeNull();
+    expect(signedOut.status).toBe(401);
+  });
+
   test("another organisation cannot see this organisation's shift", async () => {
     const shifts = (await as(admin).get('/api/shifts')).body as { id: string }[];
 
@@ -251,16 +262,51 @@ describeWithDatabase('reviewing punches, shifts and reports', () => {
     expect(forOutsider.body).toHaveLength(1);
   });
 
-  test('anyone can read their own week: seven days in a row, starting on a Monday', async () => {
-    const response = await as(staff).get('/api/attendance/week');
+  test("the week is seven days in a row from Monday, holding only the caller's own minutes", async () => {
+    const empty = await as(staff).get('/api/attendance/week');
+    const monday: string = empty.body[0].work_date;
+
+    // One summary line for staff and one for the manager, both on Monday.
+    for (const [membershipId, minutes] of [[staffMembership.id, 111], [managerMembership.id, 222]] as const) {
+      await pool.query(
+        `INSERT INTO attendance_days (membership_id, work_date, org_id, worked_minutes, status)
+         SELECT id, $2, org_id, $3, 'present' FROM memberships WHERE id = $1
+         ON CONFLICT (membership_id, work_date) DO UPDATE SET worked_minutes = EXCLUDED.worked_minutes`,
+        [membershipId, monday, minutes],
+      );
+    }
+
+    const forStaff = await as(staff).get('/api/attendance/week');
+    const forManager = await as(manager).get('/api/attendance/week');
     const signedOut = await as(null).get('/api/attendance/week');
 
-    expect(response.status).toBe(200);
-    expect(response.body).toHaveLength(7);
-    expect(new Date(`${response.body[0].work_date}T00:00:00Z`).getUTCDay()).toBe(1);
-    expect(new Date(`${response.body[6].work_date}T00:00:00Z`).getUTCDay()).toBe(0);
-    expect(response.body[0].worked_minutes).toBeGreaterThanOrEqual(0);
+    const dates: string[] = forStaff.body.map((day: { work_date: string }) => day.work_date);
+    const dayNumbers = dates.map((date) => Date.parse(`${date}T00:00:00Z`) / 86_400_000);
+
+    expect(dates).toHaveLength(7);
+    expect(new Date(`${monday}T00:00:00Z`).getUTCDay()).toBe(1);
+    expect(dayNumbers.map((day) => day - dayNumbers[0])).toEqual([0, 1, 2, 3, 4, 5, 6]);
+    expect(forStaff.body[0].worked_minutes).toBe(111);
+    expect(forManager.body[0].worked_minutes).toBe(222);
+    expect(forStaff.body[1].worked_minutes).toBe(0);
     expect(signedOut.status).toBe(401);
+  });
+
+  test("my month lists my own closed days and nobody else's", async () => {
+    const week = await as(staff).get('/api/attendance/week');
+    const monday: string = week.body[0].work_date;
+    const month = monday.slice(0, 'YYYY-MM'.length);
+
+    const forStaff = await as(staff).get(`/api/attendance/month?month=${month}`);
+    const forOutsider = await as(outsider).get(`/api/attendance/month?month=${month}`);
+    const badMonth = await as(staff).get('/api/attendance/month?month=soon');
+
+    // The previous test gave staff 111 minutes and the manager 222 on that Monday.
+    const staffMonday = forStaff.body.find((day: { work_date: string }) => day.work_date === monday);
+    expect(staffMonday).toEqual({ work_date: monday, status: 'present', worked_minutes: 111 });
+    expect(forStaff.body.every((day: { work_date: string }) => day.work_date.startsWith(month))).toBe(true);
+    expect(forOutsider.body.find((day: { work_date: string }) => day.work_date === monday)).toBeUndefined();
+    expect(badMonth.status).toBe(400);
   });
 
   test('a badly written month is rejected', async () => {

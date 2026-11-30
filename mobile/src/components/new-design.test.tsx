@@ -1,15 +1,71 @@
-import { fireEvent, render, screen } from '@testing-library/react-native';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 import { useState } from 'react';
 
-import type { WeekDay } from '@/lib/api';
+import { type Member, updateMember, type WeekDay } from '@/lib/api';
 
 import { dragOutcome } from '@/lib/use-drag-to-trigger';
 
+import { canShowActiveName } from './floating-tab-bar';
+import { MemberActionsSheet } from './member-actions-sheet';
 import { SlideToConfirm } from './slide-to-confirm';
 import { CodeField } from './ui/code-field';
 import { ConfirmSheet } from './ui/confirm-sheet';
 import { DateRangeCalendar, weeksOf } from './ui/date-range-calendar';
 import { WeekHoursCard } from './week-hours-card';
+
+jest.mock('@/lib/api', () => ({ updateMember: jest.fn() }));
+
+beforeEach(() => jest.clearAllMocks());
+
+describe('the floating tab bar', () => {
+  test('the active tab is named only when the other tabs still get a full-size touch target', () => {
+    // Staff have three tabs: there is room on the narrowest phone.
+    expect(canShowActiveName(320, 3, 1)).toBe(true);
+    // Admins have five: no room at 320, just enough at 360.
+    expect(canShowActiveName(320, 5, 1)).toBe(false);
+    expect(canShowActiveName(360, 5, 1)).toBe(true);
+    expect(canShowActiveName(390, 5, 1)).toBe(true);
+  });
+
+  test('large system text takes the name away sooner, so icons are never pushed off the bar', () => {
+    expect(canShowActiveName(360, 5, 1.2)).toBe(false);
+    expect(canShowActiveName(360, 5, 2)).toBe(false);
+    expect(canShowActiveName(390, 5, 2)).toBe(true);
+  });
+});
+
+describe('MemberActionsSheet', () => {
+  const MEMBER = { id: 'm2', full_name: 'Bilal Khan', role: 'staff', status: 'active' } as Member;
+
+  test('while a change is being saved the sheet cannot be closed, so it can never close on someone else', async () => {
+    let finishSaving = () => {};
+    jest.mocked(updateMember).mockReturnValue(new Promise<void>((resolve) => (finishSaving = resolve)));
+    const onClose = jest.fn();
+    await render(<MemberActionsSheet member={MEMBER} onClose={onClose} onChanged={jest.fn()} />);
+
+    const choosing = fireEvent.press(screen.getByLabelText('Manager.', { exact: false }));
+    // Wait until the sheet shows it is saving (the other roles go grey), then try to close it.
+    await waitFor(() => expect(screen.getByLabelText('Admin.', { exact: false })).toBeDisabled());
+    fireEvent.press(screen.getByRole('button', { name: 'Close' }));
+    expect(onClose).not.toHaveBeenCalled();
+
+    finishSaving();
+    await choosing;
+    await waitFor(() => expect(onClose).toHaveBeenCalledTimes(1));
+  });
+
+  test('removing someone is confirmed on a second step, and Keep goes back', async () => {
+    jest.mocked(updateMember).mockResolvedValue(undefined);
+    await render(<MemberActionsSheet member={MEMBER} onClose={jest.fn()} onChanged={jest.fn()} />);
+
+    await fireEvent.press(screen.getByText('Remove from organisation'));
+    expect(screen.getByText('Remove Bilal Khan?')).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Keep' }));
+
+    expect(screen.queryByText('Remove Bilal Khan?')).toBeNull();
+    expect(updateMember).not.toHaveBeenCalled();
+  });
+});
 
 describe('SlideToConfirm', () => {
   function activate() {
@@ -168,6 +224,15 @@ describe('CodeField', () => {
     expect(onChangeText).toHaveBeenCalledWith(' ab1');
     expect(screen.getByText('A', { includeHiddenElements: true })).toBeOnTheScreen();
     expect(screen.getByText('B', { includeHiddenElements: true })).toBeOnTheScreen();
+  });
+
+  test('a paste that is too long is cut to the number of boxes', async () => {
+    const onChangeText = jest.fn();
+    await render(<CodeField label="Invite code" value="" onChangeText={onChangeText} length={8} />);
+
+    await fireEvent.changeText(screen.getByLabelText('Invite code'), ' K7M2AB12XYZ ');
+
+    expect(onChangeText).toHaveBeenCalledWith('K7M2AB12');
   });
 
   test('an error is shown under the boxes', async () => {

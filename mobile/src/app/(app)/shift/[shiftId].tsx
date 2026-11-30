@@ -66,7 +66,9 @@ export default function ShiftDetailScreen() {
                     value={member.is_assigned}
                     onValueChange={(isAssigned) => handleToggle(member, isAssigned)}
                     disabled={savingMemberId !== null}
-                    trackColor={{ true: colors.primary, false: colors.border }}
+                    trackColor={{ true: colors.primary, false: colors.outline }}
+                    // Set by hand: the phone's default thumb is white, which vanishes on the dark look's light track.
+                    thumbColor={member.is_assigned ? colors.onPrimary : colors.surface}
                     accessibilityLabel={`${member.full_name} works the ${shift.name} shift`}
                   />
                 }

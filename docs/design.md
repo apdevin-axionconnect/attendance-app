@@ -370,3 +370,33 @@ already in place, and reports never scan it.
 1.
 2.
 3.
+
+## 8. Look and feel
+
+All colours, spacing, corner sizes and text styles live in one file,
+`mobile/src/theme/tokens.ts`. Screens never write a colour or a font size of
+their own, so the look is changed in one place.
+
+| Decision | What was chosen | Where |
+| --- | --- | --- |
+| Colour | Graphite, with status colours carrying meaning | `lightColors`, `darkColors` |
+| Dark look | Designed, not inverted: a light main colour with dark text on it | `darkColors` |
+| Following the phone | The look is chosen at start-up; on returning to the app after the phone switched, the app restarts itself | `theme/follow-phone.ts` |
+| Typeface | Plus Jakarta Sans, one font file per weight | `fonts`, loaded in `app/_layout.tsx` |
+| Shape | Pill-shaped buttons and fields, raised cards | `radius`, `raised` |
+| Width | Content is capped at 560 points and centred, so tablets do not stretch it | `CONTENT_MAX_WIDTH` in `components/ui/screen.tsx` |
+| Contrast | Text is at least 4.5:1 and the edges of fields 3:1, in both looks | `outline`, `textMuted`, `placeholder` |
+
+Rules the components follow:
+
+- **Nothing depends on a gesture.** Slide to clock in and swipe to approve both
+  have a button a screen reader can press.
+- **Nothing depends on an animation.** Content is readable from the first
+  frame; only position animates, and "reduce motion" switches that off.
+- **Controls grow with the text.** Buttons and tracks use a minimum height, and
+  rows wrap, so large system text does not clip.
+- **The app only claims what it knows.** A punch that has not reached the
+  server is "saved on this phone", not "accepted".
+
+`docs/truein-comparison.md` compares the feature set with Truein and lists what
+is not built.

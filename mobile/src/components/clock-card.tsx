@@ -87,7 +87,7 @@ const styles = StyleSheet.create({
     backgroundColor: colors.success,
   },
   dotOut: {
-    backgroundColor: colors.placeholder,
+    backgroundColor: colors.outline,
   },
   warning: {
     ...typography.caption,

@@ -61,13 +61,19 @@ export default function ReportsScreen() {
       <ScreenTitle title="Reports" />
 
       <View style={styles.monthPicker}>
-        <MonthArrow icon="chevron-back" label="Previous month" onPress={() => setMonth(addMonths(month, -1))} />
-        <Text style={typography.heading}>{formatMonth(month)}</Text>
+        <MonthArrow
+          icon="chevron-back"
+          label="Previous month"
+          onPress={() => setMonth(addMonths(month, -1))}
+          // The month cannot change while its figures are being updated or exported.
+          disabled={busyAction !== null}
+        />
+        <Text style={[typography.heading, styles.monthName]}>{formatMonth(month)}</Text>
         <MonthArrow
           icon="chevron-forward"
           label="Next month"
           onPress={() => setMonth(addMonths(month, 1))}
-          disabled={isCurrentMonth}
+          disabled={isCurrentMonth || busyAction !== null}
         />
       </View>
 
@@ -117,7 +123,7 @@ export default function ReportsScreen() {
 const DAY_KINDS = [
   { field: 'present_days', label: 'Present', color: colors.success },
   { field: 'late_days', label: 'Late', color: colors.warning },
-  { field: 'half_days', label: 'Half', color: colors.placeholder },
+  { field: 'half_days', label: 'Half', color: colors.outline },
   { field: 'absent_days', label: 'Absent', color: colors.danger },
   { field: 'leave_days', label: 'Leave', color: colors.primary },
 ] as const;
@@ -191,6 +197,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'space-between',
   },
+  monthName: {
+    flex: 1,
+    textAlign: 'center',
+  },
   monthArrow: {
     width: MIN_TOUCH_SIZE,
     height: MIN_TOUCH_SIZE,
@@ -199,10 +209,12 @@ const styles = StyleSheet.create({
   },
   totals: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     gap: spacing.sm,
   },
   tile: {
-    flex: 1,
+    flexGrow: 1,
+    flexBasis: 88,
     gap: spacing.xs,
     padding: spacing.md,
     borderRadius: radius.lg,
@@ -231,6 +243,8 @@ const styles = StyleSheet.create({
   },
   bar: {
     flexDirection: 'row',
+    // The gap lets the track show between segments, so two colours of similar brightness do not merge.
+    gap: 2,
     height: 12,
     borderRadius: radius.pill,
     overflow: 'hidden',

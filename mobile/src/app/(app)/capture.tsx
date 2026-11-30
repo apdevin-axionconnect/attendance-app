@@ -210,7 +210,7 @@ function PunchSaved({ type, time, status }: { type: PunchType; time: string; sta
   return (
     <View style={styles.saved} accessible accessibilityRole="alert">
       <Animated.View style={[styles.tick, wasTurnedDown && styles.tickTurnedDown, { transform: [{ scale }] }]}>
-        <Ionicons name={wasTurnedDown ? 'close' : 'checkmark'} size={56} color={colors.surface} />
+        <Ionicons name={wasTurnedDown ? 'close' : 'checkmark'} size={56} color={colors.onPrimary} />
       </Animated.View>
       <Text style={[typography.title, styles.centred]}>
         {wasTurnedDown ? `${PUNCH_ACTION_LABELS[type]} not accepted` : `${PUNCH_LABELS[type]} at ${formatTime(time)}`}
@@ -246,7 +246,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.md,
     paddingVertical: spacing.sm,
     borderRadius: radius.pill,
-    backgroundColor: colors.overlay,
+    backgroundColor: colors.onImageScrim,
   },
   hintText: {
     fontSize: 14,

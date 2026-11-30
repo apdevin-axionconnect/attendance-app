@@ -50,12 +50,15 @@ describeWithDatabase('leave, push tokens and reminders', () => {
 
   // ----- Leave -----
 
-  test('a request whose last day is before its first, or with an impossible date, is rejected', async () => {
+  test('a request whose last day is before its first, with an impossible date, or in the past, is rejected', async () => {
     const backwards = await as(staff).post('/api/leave', { start_date: '2026-12-10', end_date: '2026-12-01' });
     const impossible = await as(staff).post('/api/leave', { start_date: '2026-02-31', end_date: '2026-03-01' });
+    const inThePast = await as(staff).post('/api/leave', { start_date: '2020-01-06', end_date: '2020-01-07' });
 
     expect(backwards.status).toBe(400);
     expect(impossible.status).toBe(400);
+    expect(inThePast.status).toBe(400);
+    expect(inThePast.body.message).toBe('Leave cannot start in the past.');
   });
 
   test('staff can ask for leave and see it waiting', async () => {

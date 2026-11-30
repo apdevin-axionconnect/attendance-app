@@ -1,4 +1,5 @@
 import { stateAfterPunches, type WorkState } from './punch-state.ts';
+import { toIsoDate } from '../format.ts';
 import type { PendingPunch, PunchView, ServerPunch } from './types.ts';
 
 /**
@@ -69,16 +70,28 @@ const MS_PER_MINUTE = 60_000;
  * Minutes worked so far today, breaks left out. If the person is still
  * clocked in, the time up to `now` counts too.
  *
+ * Only shifts that began on `todayDate` ("YYYY-MM-DD", the phone's own
+ * calendar) are counted. The list can also hold last night's punches, for
+ * someone still working across midnight. The server credits that whole
+ * shift to the day it began, so counting it here would show it twice.
+ *
  * It is an estimate for the Home screen only. Pay and reports use the
  * figure the server works out from the same punches.
  */
-export function workedMinutesSoFar(today: PunchView[], now: Date): number {
+export function workedMinutesSoFar(today: PunchView[], now: Date, todayDate: string): number {
   const countedPunches = today.filter((punch) => punch.status !== 'rejected' && punch.status !== 'refused');
   let workedMs = 0;
   let workingSince: number | null = null;
+  let shiftBeganToday = false;
 
   for (const punch of countedPunches) {
     const at = new Date(punch.time).getTime();
+    if (punch.type === 'in') {
+      shiftBeganToday = toIsoDate(new Date(punch.time)) === todayDate;
+    }
+    if (!shiftBeganToday) {
+      continue;
+    }
     const startsWork = punch.type === 'in' || punch.type === 'break_end';
 
     if (startsWork && workingSince === null) {

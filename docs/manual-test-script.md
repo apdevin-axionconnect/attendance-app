@@ -38,6 +38,8 @@ in Expo Go.
 - [ ] B: a tick appears with the time, and the phone gives one short vibration. Tap Done. Today shows "Clocked in, Accepted" on the timeline.
 - [ ] B: the only controls now are Start break and Slide to clock out (you cannot clock in twice).
 - [ ] B: the "This week" card's bar for today grows after a minute of being clocked in.
+- [ ] B: tap "See my month". The calendar shows earlier days coloured by how they went; today has no colour yet.
+- [ ] B: once A has put B on a shift (section 6), Home shows the shift's name and hours under the organisation.
 - [ ] B: tap the shutter twice quickly on a clock-out. Only one punch appears.
 - [ ] B: walk outside the radius and clock in. It is saved as **Flagged, Outside geofence**.
 
@@ -69,7 +71,7 @@ in Expo Go.
 ## 7. Leave and notifications (Exercise 8) **(build)**
 
 - [ ] B: Leave tab. On the calendar, tap tomorrow, then the day after. Both light up and yesterday cannot be tapped.
-- [ ] B: request the leave. A's phone buzzes "New leave request".
+- [ ] B: request the leave. A's phone buzzes "New leave request". The calendar goes back to a single day, ready for a new request.
 - [ ] A: tap the notification. The Leave requests screen opens.
 - [ ] B: close the app fully. A approves the request. B's phone buzzes "Leave approved".
 - [ ] B: tap the notification. The Leave tab opens showing Approved.
@@ -98,6 +100,8 @@ None of this can be checked by the automated tests; it needs a real phone.
 - [ ] Switch the phone to dark mode and return to the app. It restarts in the dark look: buttons are light grey with dark text, and nothing is unreadable. Check Home, Leave, Live and Reports.
 - [ ] Switch back to light mode and return. It restarts in the light look.
 - [ ] Leave the app and come back without changing the setting. It does **not** restart.
+- [ ] Set the phone's text size to its largest. On Home, Flagged punches and Reports nothing is cut off, and buttons that no longer fit side by side stack.
+- [ ] As an admin on the smallest phone you have, all five tab icons sit inside the bar.
 - [ ] Turn on "Reduce motion" in the phone's accessibility settings and reopen the app. Cards appear without springing.
 - [ ] With a screen reader on (TalkBack or VoiceOver), "Clock in" is announced as a button and double-tapping it opens the camera.
 ## After the run
