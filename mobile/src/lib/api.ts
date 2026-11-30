@@ -232,6 +232,11 @@ export function fetchShiftDetail(shiftId: string): Promise<ShiftDetail> {
   return request('GET', `/api/shifts/${shiftId}`);
 }
 
+/** Puts several members on a shift at once, from today. People already on it are left as they are. */
+export function assignMembersToShift(shiftId: string, membershipIds: string[]): Promise<{ moved: number }> {
+  return request('PUT', `/api/shifts/${shiftId}/members`, { membership_ids: membershipIds });
+}
+
 export function setShiftAssignment(shiftId: string, membershipId: string, isAssigned: boolean): Promise<void> {
   return request(isAssigned ? 'PUT' : 'DELETE', `/api/shifts/${shiftId}/members/${membershipId}`);
 }

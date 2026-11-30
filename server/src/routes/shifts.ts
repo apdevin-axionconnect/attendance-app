@@ -154,6 +154,57 @@ shiftsRouter.put('/shifts/:shiftId/members/:membershipId', requireSession, async
   res.json({ message: 'Member put on shift.' });
 });
 
+/** The most people one request may move. An organisation larger than this assigns in several goes. */
+const MAX_BULK_MEMBERS = 500;
+
+/**
+ * PUT /api/shifts/:shiftId/members puts several members on a shift at once,
+ * from today. Body: { membership_ids: string[] }
+ *
+ * It is all or nothing: if any id is not a member of this organisation,
+ * nobody is moved. People already on the shift are left as they are.
+ */
+shiftsRouter.put('/shifts/:shiftId/members', requireSession, async (req, res) => {
+  const userId: string = res.locals.userId;
+  const shiftId = readPathParam(req.params.shiftId);
+  const membershipIds: unknown = req.body?.membership_ids;
+  const isListOfIds =
+    Array.isArray(membershipIds) && membershipIds.length > 0 && membershipIds.every((id) => typeof id === 'string');
+  if (!isListOfIds) {
+    throw new HttpError(400, '"membership_ids" must be a list with at least one member id.');
+  }
+  if (membershipIds.length > MAX_BULK_MEMBERS) {
+    throw new HttpError(400, `At most ${MAX_BULK_MEMBERS} people can be moved in one go.`);
+  }
+
+  const movedCount = await withUserContext(userId, async (client) => {
+    const me = await requireManager(client, userId);
+    await findShiftInOrganisation(client, shiftId, me.org_id);
+
+    let moved = 0;
+    for (const membershipId of new Set(membershipIds as string[])) {
+      await requireMemberInOrganisation(client, membershipId, me.org_id);
+      const already = await client.query(
+        `SELECT 1 FROM shift_assignments
+          WHERE membership_id = $1 AND shift_id = $2 AND effective_to IS NULL`,
+        [membershipId, shiftId],
+      );
+      if (already.rowCount === 0) {
+        await endCurrentShift(client, membershipId, me.timezone);
+        await client.query(
+          `INSERT INTO shift_assignments (membership_id, shift_id, effective_from)
+           VALUES ($1, $2, (now() AT TIME ZONE $3)::date)`,
+          [membershipId, shiftId, me.timezone],
+        );
+        moved += 1;
+      }
+    }
+    return moved;
+  });
+
+  res.json({ message: `${movedCount} ${movedCount === 1 ? 'person' : 'people'} put on shift.`, moved: movedCount });
+});
+
 /** DELETE /api/shifts/:shiftId/members/:membershipId takes a member off their shift. */
 shiftsRouter.delete('/shifts/:shiftId/members/:membershipId', requireSession, async (req, res) => {
   const userId: string = res.locals.userId;

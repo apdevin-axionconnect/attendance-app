@@ -233,6 +233,39 @@ describeWithDatabase('reviewing punches, shifts and reports', () => {
     expect(after.find((shift) => shift.name === 'Night')?.assigned_count).toBe(1);
   });
 
+  test('several people can be put on a shift at once; one unknown id moves nobody', async () => {
+    const shifts = (await as(admin).get('/api/shifts')).body as { id: string; name: string }[];
+    const day = shifts.find((shift) => shift.name === 'Day') as { id: string };
+    const everyone = [adminMembership.id, managerMembership.id, staffMembership.id];
+    const countOn = async (name: string) =>
+      ((await as(admin).get('/api/shifts')).body as { name: string; assigned_count: number }[]).find(
+        (shift) => shift.name === name,
+      )?.assigned_count;
+
+    const withStranger = await as(admin).put(`/api/shifts/${day.id}/members`, {
+      membership_ids: [...everyone, '00000000-0000-4000-8000-000000000000'],
+    });
+    const afterFailure = await countOn('Day');
+    const byStaff = await as(staff).put(`/api/shifts/${day.id}/members`, { membership_ids: everyone });
+    const empty = await as(admin).put(`/api/shifts/${day.id}/members`, { membership_ids: [] });
+    const moved = await as(admin).put(`/api/shifts/${day.id}/members`, { membership_ids: everyone });
+    const again = await as(admin).put(`/api/shifts/${day.id}/members`, { membership_ids: everyone });
+
+    expect(withStranger.status).toBe(404);
+    expect(afterFailure).toBe(0);
+    expect(byStaff.status).toBe(403);
+    expect(empty.status).toBe(400);
+    expect(moved.body.moved).toBe(3);
+    expect(await countOn('Day')).toBe(3);
+    expect(await countOn('Night')).toBe(0);
+    // Doing it twice changes nothing more.
+    expect(again.body.moved).toBe(0);
+
+    // Staff go back to Night, where the next test expects them.
+    const night = shifts.find((shift) => shift.name === 'Night') as { id: string };
+    await as(admin).put(`/api/shifts/${night.id}/members/${staffMembership.id}`);
+  });
+
   test('everyone can read the shift they are on; someone on no shift gets none', async () => {
     const forStaff = await as(staff).get('/api/my-shift');
     const forOutsider = await as(outsider).get('/api/my-shift');
