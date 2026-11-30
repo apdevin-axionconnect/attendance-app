@@ -309,6 +309,46 @@ describeWithDatabase('reviewing punches, shifts and reports', () => {
     expect(badMonth.status).toBe(400);
   });
 
+  test('the board and the report can be narrowed to one site', async () => {
+    // Staff were assigned to the first site in the setup. A new site has only its creator, the admin.
+    const otherSite = await createSite(admin, []);
+    const boardAtFirst = await as(admin).get(`/api/board?site_id=${siteId}`);
+    const boardAtSecond = await as(admin).get(`/api/board?site_id=${otherSite}`);
+    const reportAtSecond = await as(admin).get(`/api/reports/monthly?month=${thisMonth}&site_id=${otherSite}`);
+    const badId = await as(admin).get('/api/board?site_id=not-an-id');
+    const foreignSite = await as(outsider).get(`/api/board?site_id=${siteId}`);
+
+    const namesAtFirst: string[] = boardAtFirst.body.map((entry: { membership_id: string }) => entry.membership_id);
+    expect(namesAtFirst).toContain(staffMembership.id);
+    expect(boardAtSecond.body.map((entry: { membership_id: string }) => entry.membership_id)).toEqual([adminMembership.id]);
+    expect(reportAtSecond.body.map((row: { membership_id: string }) => row.membership_id)).toEqual([adminMembership.id]);
+    expect(badId.status).toBe(400);
+    // Another organisation asking about this site sees nobody, not this organisation's people.
+    expect(foreignSite.body).toEqual([]);
+  });
+
+  test('a report for any run of days adds up the same summary lines as the monthly one', async () => {
+    const week = await as(staff).get('/api/attendance/week');
+    const monday: string = week.body[0].work_date;
+    const sunday: string = week.body[6].work_date;
+
+    const range = await as(admin).get(`/api/reports/range?from=${monday}&to=${sunday}`);
+    const oneDay = await as(admin).get(`/api/reports/range?from=${monday}&to=${monday}`);
+    const backwards = await as(admin).get(`/api/reports/range?from=${sunday}&to=${monday}`);
+    const tooLong = await as(admin).get('/api/reports/range?from=2026-01-01&to=2026-12-31');
+    const byStaff = await as(staff).get(`/api/reports/range?from=${monday}&to=${sunday}`);
+
+    // An earlier test gave staff 111 minutes on that Monday.
+    const staffLine = (rows: { membership_id: string; worked_minutes: number }[]) =>
+      rows.find((row) => row.membership_id === staffMembership.id);
+    expect(range.status).toBe(200);
+    expect(staffLine(oneDay.body)?.worked_minutes).toBe(111);
+    expect(staffLine(range.body)?.worked_minutes).toBeGreaterThanOrEqual(111);
+    expect(backwards.status).toBe(400);
+    expect(tooLong.status).toBe(400);
+    expect(byStaff.status).toBe(403);
+  });
+
   test('a badly written month is rejected', async () => {
     const response = await as(admin).get('/api/reports/monthly?month=November');
 

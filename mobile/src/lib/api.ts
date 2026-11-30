@@ -162,8 +162,9 @@ export type MemberDay = {
   punches: ServerPunch[];
 };
 
-export function fetchBoard(): Promise<BoardEntry[]> {
-  return request('GET', '/api/board');
+/** With a site id, only the people assigned to that site. */
+export function fetchBoard(siteId: string | null = null): Promise<BoardEntry[]> {
+  return request('GET', siteId ? `/api/board?site_id=${siteId}` : '/api/board');
 }
 
 export function fetchFlaggedPunches(): Promise<FlaggedPunch[]> {
@@ -233,9 +234,18 @@ export function setShiftAssignment(shiftId: string, membershipId: string, isAssi
   return request(isAssigned ? 'PUT' : 'DELETE', `/api/shifts/${shiftId}/members/${membershipId}`);
 }
 
-/** month is written "YYYY-MM". */
-export function fetchMonthlyReport(month: string): Promise<MonthlyReportRow[]> {
-  return request('GET', `/api/reports/monthly?month=${month}`);
+/** month is written "YYYY-MM". With a site id, only the people assigned to that site. */
+export function fetchMonthlyReport(month: string, siteId: string | null = null): Promise<MonthlyReportRow[]> {
+  return request('GET', `/api/reports/monthly?month=${month}${siteQuery(siteId)}`);
+}
+
+/** The same report for any run of days, both ends included and written "YYYY-MM-DD". */
+export function fetchRangeReport(from: string, to: string, siteId: string | null = null): Promise<MonthlyReportRow[]> {
+  return request('GET', `/api/reports/range?from=${from}&to=${to}${siteQuery(siteId)}`);
+}
+
+function siteQuery(siteId: string | null): string {
+  return siteId ? `&site_id=${siteId}` : '';
 }
 
 export function refreshMonthlyReport(month: string): Promise<void> {

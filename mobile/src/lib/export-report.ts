@@ -36,10 +36,12 @@ export function monthlyReportCsv(rows: MonthlyReportRow[]): string {
 }
 
 /**
- * Writes the monthly report as a CSV file and opens the phone's share
- * sheet, so the admin can send it by email, save it to Drive, and so on.
+ * Writes the report as a CSV file and opens the phone's share sheet, so
+ * the admin can send it by email, save it to Drive, and so on. `period`
+ * names the file: a month ("2026-11") or a run of days ("2026-11-23-to-2026-11-29").
  */
-export async function shareMonthlyReport(month: string, rows: MonthlyReportRow[]): Promise<void> {
+export async function shareMonthlyReport(period: string, rows: MonthlyReportRow[]): Promise<void> {
+  const month = period;
   const file = new File(Paths.cache, `attendance-${month}.csv`);
   if (file.exists) {
     file.delete();

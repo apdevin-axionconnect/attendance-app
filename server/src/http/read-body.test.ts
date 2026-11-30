@@ -3,6 +3,7 @@ import { describe, expect, test } from '@jest/globals';
 import { HttpError } from './http-error.ts';
 import {
   readBoolean,
+  readOptionalId,
   readOptionalChoice,
   readOptionalDate,
   readOptionalNumber,
@@ -167,5 +168,21 @@ describe('readPathParam', () => {
     expect(readPathParam('abc')).toBe('abc');
     expect(statusOf(() => readPathParam(['a', 'b']))).toBe(400);
     expect(statusOf(() => readPathParam(undefined))).toBe(400);
+  });
+});
+
+describe('readOptionalId', () => {
+  test('a well-formed id is returned, and a missing one is null', () => {
+    expect(readOptionalId('3f2b0c1e-9a4d-4c7e-8b1a-0123456789ab', 'site_id')).toBe('3f2b0c1e-9a4d-4c7e-8b1a-0123456789ab');
+    expect(readOptionalId(undefined, 'site_id')).toBeNull();
+    expect(readOptionalId('', 'site_id')).toBeNull();
+  });
+
+  test('anything else is refused: wrong length, wrong characters, hyphens in the wrong place, not text', () => {
+    expect(() => readOptionalId('abc', 'site_id')).toThrow('"site_id" is not a valid id.');
+    expect(() => readOptionalId('3f2b0c1e-9a4d-4c7e-8b1a-0123456789zz', 'site_id')).toThrow(HttpError);
+    expect(() => readOptionalId('3f2b0c1e9-a4d-4c7e-8b1a-0123456789ab', 'site_id')).toThrow(HttpError);
+    expect(() => readOptionalId(["3f2b0c1e-9a4d-4c7e-8b1a-0123456789ab"], 'site_id')).toThrow(HttpError);
+    expect(() => readOptionalId("1' OR '1'='1", 'site_id')).toThrow(HttpError);
   });
 });

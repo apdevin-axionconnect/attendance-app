@@ -3,15 +3,26 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
+import { SiteFilter } from '@/components/site-filter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
+import { ChipGroup } from '@/components/ui/chip-group';
 import { ErrorBanner } from '@/components/ui/error-banner';
 import { LoadState } from '@/components/ui/load-state';
 import { Screen } from '@/components/ui/screen';
 import { ScreenTitle } from '@/components/ui/screen-title';
-import { fetchMonthlyReport, type MonthlyReportRow, refreshMonthlyReport } from '@/lib/api';
+import { fetchMonthlyReport, fetchRangeReport, type MonthlyReportRow, refreshMonthlyReport } from '@/lib/api';
 import { shareMonthlyReport } from '@/lib/export-report';
-import { addMonths, formatMinutes, formatMonth, toMonthKey } from '@/lib/format';
+import {
+  addDays,
+  addMonths,
+  formatDateRange,
+  formatMinutes,
+  formatMonth,
+  mondayOf,
+  toIsoDate,
+  toMonthKey,
+} from '@/lib/format';
 import { useAsyncData } from '@/lib/use-async-data';
 import { colors, fonts, MIN_TOUCH_SIZE, radius, raised, spacing, typography } from '@/theme/tokens';
 
@@ -21,13 +32,32 @@ import { colors, fonts, MIN_TOUCH_SIZE, radius, raised, spacing, typography } fr
  * background job fills in every hour.
  */
 export default function ReportsScreen() {
+  // The report covers either a calendar month or one week, Monday to Sunday.
+  const [periodKind, setPeriodKind] = useState<PeriodKind>('month');
   const [month, setMonth] = useState(() => toMonthKey(new Date()));
-  const loadReport = useCallback(() => fetchMonthlyReport(month), [month]);
+  const [weekStart, setWeekStart] = useState(() => mondayOf(toIsoDate(new Date())));
+  const [siteId, setSiteId] = useState<string | null>(null);
+  const weekEnd = addDays(weekStart, DAYS_IN_WEEK - 1);
+
+  const loadReport = useCallback(
+    () => (periodKind === 'month' ? fetchMonthlyReport(month, siteId) : fetchRangeReport(weekStart, weekEnd, siteId)),
+    [periodKind, month, weekStart, weekEnd, siteId],
+  );
   const { data: rows, error, isLoading, reload } = useAsyncData(loadReport);
   const [busyAction, setBusyAction] = useState<'refresh' | 'export' | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
 
-  const isCurrentMonth = month === toMonthKey(new Date());
+  const isMonth = periodKind === 'month';
+  const isLatestPeriod = isMonth ? month === toMonthKey(new Date()) : weekStart === mondayOf(toIsoDate(new Date()));
+
+  /** Moves one month or one week back (-1) or forward (+1). */
+  function movePeriod(direction: number) {
+    if (isMonth) {
+      setMonth(addMonths(month, direction));
+    } else {
+      setWeekStart(addDays(weekStart, direction * DAYS_IN_WEEK));
+    }
+  }
 
   async function handleRefresh() {
     setBusyAction('refresh');
@@ -48,7 +78,7 @@ export default function ReportsScreen() {
     setBusyAction('export');
     setActionError(null);
     try {
-      await shareMonthlyReport(month, rows);
+      await shareMonthlyReport(isMonth ? month : `${weekStart}-to-${weekEnd}`, rows);
     } catch (failure) {
       setActionError(failure instanceof Error ? failure.message : 'Could not export the report.');
     }
@@ -60,20 +90,25 @@ export default function ReportsScreen() {
       <BackButton />
       <ScreenTitle title="Reports" />
 
+      <ChipGroup options={PERIOD_KINDS} selected={periodKind} onSelect={setPeriodKind} />
+      <SiteFilter selected={siteId} onSelect={setSiteId} />
+
       <View style={styles.monthPicker}>
         <MonthArrow
           icon="chevron-back"
-          label="Previous month"
-          onPress={() => setMonth(addMonths(month, -1))}
+          label={isMonth ? 'Previous month' : 'Previous week'}
+          onPress={() => movePeriod(-1)}
           // The month cannot change while its figures are being updated or exported.
           disabled={busyAction !== null}
         />
-        <Text style={[typography.heading, styles.monthName]}>{formatMonth(month)}</Text>
+        <Text style={[typography.heading, styles.monthName]}>
+          {isMonth ? formatMonth(month) : formatDateRange(weekStart, weekEnd)}
+        </Text>
         <MonthArrow
           icon="chevron-forward"
-          label="Next month"
-          onPress={() => setMonth(addMonths(month, 1))}
-          disabled={isCurrentMonth || busyAction !== null}
+          label={isMonth ? 'Next month' : 'Next week'}
+          onPress={() => movePeriod(1)}
+          disabled={isLatestPeriod || busyAction !== null}
         />
       </View>
 
@@ -88,7 +123,11 @@ export default function ReportsScreen() {
             <TotalTile label="Leave days" value={sumOf(rows, 'leave_days')} />
           </View>
 
-          <View style={styles.legend} accessible={false} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
+          <View
+            style={styles.legend}
+            accessible={false}
+            accessibilityElementsHidden
+            importantForAccessibility="no-hide-descendants">
             {DAY_KINDS.map((kind) => (
               <View key={kind.field} style={styles.legendItem}>
                 <View style={[styles.legendDot, { backgroundColor: kind.color }]} />
@@ -101,23 +140,39 @@ export default function ReportsScreen() {
             <ReportCard key={row.membership_id} row={row} />
           ))}
 
-          <Button label="Export CSV" onPress={handleExport} loading={busyAction === 'export'} disabled={busyAction !== null} />
           <Button
-            label="Update figures now"
-            variant="secondary"
-            onPress={handleRefresh}
-            loading={busyAction === 'refresh'}
+            label="Export CSV"
+            onPress={handleExport}
+            loading={busyAction === 'export'}
             disabled={busyAction !== null}
           />
+          {isMonth && (
+            <Button
+              label="Update figures now"
+              variant="secondary"
+              onPress={handleRefresh}
+              loading={busyAction === 'refresh'}
+              disabled={busyAction !== null}
+            />
+          )}
           <Text style={typography.caption}>
-            Figures are updated automatically every hour for the day that has just finished. Today is
-            included only after you tap Update figures now.
+            Figures are updated automatically every hour for the day that has just finished. Today is included only
+            after you tap Update figures now.
           </Text>
         </>
       )}
     </Screen>
   );
 }
+
+type PeriodKind = 'month' | 'week';
+
+const PERIOD_KINDS: { value: PeriodKind; label: string }[] = [
+  { value: 'month', label: 'Month' },
+  { value: 'week', label: 'Week' },
+];
+
+const DAYS_IN_WEEK = 7;
 
 /** The five kinds of day, in the order they are drawn along each bar. */
 const DAY_KINDS = [

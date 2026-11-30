@@ -3,7 +3,7 @@ import { Router } from 'express';
 import { requireManager } from '../db/memberships.ts';
 import { withUserContext } from '../db/pool.ts';
 import { HttpError } from '../http/http-error.ts';
-import { readOptionalDate, readPathParam, readRequiredChoice } from '../http/read-body.ts';
+import { readOptionalDate, readOptionalId, readPathParam, readRequiredChoice } from '../http/read-body.ts';
 import { requireSession } from '../middleware/require-session.ts';
 import { rollUpAroundPunch } from '../jobs/rollup.ts';
 import { publishPunchChanged } from '../realtime/punch-events.ts';
@@ -27,8 +27,10 @@ export const boardRouter = Router();
  * GET /api/board is the "who is in" board: every active member with the
  * state their latest punch today puts them in. Rejected punches are ignored.
  */
-boardRouter.get('/board', requireSession, async (_req, res) => {
+boardRouter.get('/board', requireSession, async (req, res) => {
   const userId: string = res.locals.userId;
+  // With ?site_id=..., only the people assigned to that site are listed.
+  const siteId = readOptionalId(req.query.site_id, 'site_id');
 
   const rows = await withUserContext(userId, async (client) => {
     const me = await requireManager(client, userId);
@@ -58,8 +60,10 @@ boardRouter.get('/board', requireSession, async (_req, res) => {
                LIMIT 1
          ) latest ON true
         WHERE m.org_id = $1 AND m.status = 'active'
+          AND ($4::uuid IS NULL OR EXISTS (
+                SELECT 1 FROM site_assignments sa WHERE sa.site_id = $4 AND sa.membership_id = m.id))
         ORDER BY p.full_name`,
-      [me.org_id, me.timezone, OPEN_SESSION_CARRY_OVER],
+      [me.org_id, me.timezone, OPEN_SESSION_CARRY_OVER, siteId],
     );
     return result.rows;
   });

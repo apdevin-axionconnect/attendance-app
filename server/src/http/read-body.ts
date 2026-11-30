@@ -112,6 +112,32 @@ export function readRequiredChoice<Choice extends string>(
 
 const ISO_DATE_LENGTH = 'YYYY-MM-DD'.length;
 
+const UUID_LENGTH = 36;
+const UUID_HYPHEN_POSITIONS = [8, 13, 18, 23];
+const HEX_DIGITS = '0123456789abcdefABCDEF';
+
+/**
+ * Reads an optional id (a UUID such as "3f2b0c1e-...") from the query
+ * string. Returns null when it was not sent. Anything else that is not
+ * shaped like an id is refused here, with a clear message, instead of
+ * reaching the database as a confusing error.
+ */
+export function readOptionalId(value: unknown, field: string): string | null {
+  if (value === undefined || value === null || value === '') {
+    return null;
+  }
+  const isId =
+    typeof value === 'string' &&
+    value.length === UUID_LENGTH &&
+    value.split('').every((character, position) =>
+      UUID_HYPHEN_POSITIONS.includes(position) ? character === '-' : HEX_DIGITS.includes(character),
+    );
+  if (!isId) {
+    throw new HttpError(400, `"${field}" is not a valid id.`);
+  }
+  return value;
+}
+
 /**
  * Reads an optional calendar date written as YYYY-MM-DD, for example from
  * the query string. Returns null when it was not sent.

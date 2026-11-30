@@ -1,8 +1,9 @@
 import { router } from 'expo-router';
-import { useState } from 'react';
+import { useCallback, useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
 import { Avatar } from '@/components/avatar';
+import { SiteFilter } from '@/components/site-filter';
 import { Badge, type BadgeTone } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
@@ -36,7 +37,10 @@ const FILTER_ORDER: BoardState[] = ['in', 'on_break', 'out', 'not_arrived'];
  * of seconds of someone clocking in, with no refresh button.
  */
 export default function LiveScreen() {
-  const board = useAsyncData(fetchBoard);
+  // null lists everyone; a site id lists only the people assigned to that site.
+  const [siteId, setSiteId] = useState<string | null>(null);
+  const loadBoard = useCallback(() => fetchBoard(siteId), [siteId]);
+  const board = useAsyncData(loadBoard);
   const flagged = useAsyncData(fetchFlaggedPunches);
   const [isRefreshing, setIsRefreshing] = useState(false);
   // Which group is listed. Each tab also shows its count, so the totals stay visible.
@@ -74,6 +78,8 @@ export default function LiveScreen() {
           <Button label="Review now" onPress={() => router.push('/flagged')} />
         </Card>
       )}
+
+      <SiteFilter selected={siteId} onSelect={setSiteId} />
 
       <LoadState isLoading={board.isLoading} error={entries ? null : board.error} onRetry={reloadBoard} />
 

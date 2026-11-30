@@ -8,7 +8,10 @@ import {
   fetchBoard,
   fetchFlaggedPunches,
   fetchMonthlyReport,
+  fetchRangeReport,
+  fetchSites,
   type FlaggedPunch,
+  type ManagedSite,
   type MonthlyReportRow,
   refreshMonthlyReport,
   reviewPunch,
@@ -18,6 +21,8 @@ jest.mock('@/lib/api', () => ({
   fetchBoard: jest.fn(),
   fetchFlaggedPunches: jest.fn(),
   fetchMonthlyReport: jest.fn(),
+  fetchRangeReport: jest.fn(),
+  fetchSites: jest.fn(),
   refreshMonthlyReport: jest.fn(),
   reviewPunch: jest.fn(),
 }));
@@ -52,6 +57,11 @@ const REPORT: MonthlyReportRow[] = [
   { membership_id: 'm2', full_name: 'Bilal Khan', present_days: 14, late_days: 3, half_days: 0, absent_days: 2, leave_days: 0, worked_minutes: 8040, overtime_minutes: 0 },
 ];
 
+const SITES = [
+  { id: 'site-1', name: 'Main shop' },
+  { id: 'site-2', name: 'Warehouse' },
+] as ManagedSite[];
+
 /** Waits until the grey loading shapes have been replaced by the screen's content. */
 async function untilLoaded() {
   await waitFor(() => expect(screen.queryByLabelText('Loading')).toBeNull());
@@ -62,6 +72,8 @@ beforeEach(() => {
   jest.mocked(fetchFlaggedPunches).mockResolvedValue([FLAGGED]);
   jest.mocked(fetchBoard).mockResolvedValue(BOARD);
   jest.mocked(fetchMonthlyReport).mockResolvedValue(REPORT);
+  jest.mocked(fetchRangeReport).mockResolvedValue([REPORT[0]]);
+  jest.mocked(fetchSites).mockResolvedValue(SITES);
   jest.mocked(reviewPunch).mockResolvedValue(undefined);
   jest.mocked(refreshMonthlyReport).mockResolvedValue(undefined);
 });
@@ -136,6 +148,27 @@ describe('the live board', () => {
     expect(screen.getByText('Nobody is on break')).toBeOnTheScreen();
   });
 
+  test('choosing a site asks the server for that site only; "All sites" asks for everyone again', async () => {
+    await render(<LiveScreen />);
+    await untilLoaded();
+    expect(fetchBoard).toHaveBeenLastCalledWith(null);
+
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Warehouse' }));
+    await waitFor(() => expect(fetchBoard).toHaveBeenLastCalledWith('site-2'));
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'All sites' }));
+    await waitFor(() => expect(fetchBoard).toHaveBeenLastCalledWith(null));
+  });
+
+  test('an organisation with one site is not offered a site filter', async () => {
+    jest.mocked(fetchSites).mockResolvedValue([SITES[0]]);
+    await render(<LiveScreen />);
+    await untilLoaded();
+
+    expect(screen.queryByRole('radio', { name: 'All sites' })).toBeNull();
+    expect(screen.queryByRole('radio', { name: 'Main shop' })).toBeNull();
+  });
+
   test('flagged punches waiting for review are announced with their number', async () => {
     await render(<LiveScreen />);
     await untilLoaded();
@@ -153,6 +186,34 @@ describe('the monthly report', () => {
     expect(screen.getByLabelText('2 Absent days')).toBeOnTheScreen();
     expect(screen.getByText('19 present · 1 late · 1 leave')).toBeOnTheScreen();
     expect(screen.getByText('14 present · 3 late · 2 absent')).toBeOnTheScreen();
+  });
+
+  test('Week shows Monday to Sunday of this week, and the arrows move a week at a time', async () => {
+    await render(<ReportsScreen />);
+    await untilLoaded();
+
+    await fireEvent.press(screen.getByRole('radio', { name: 'Week' }));
+    await waitFor(() => expect(fetchRangeReport).toHaveBeenCalledTimes(1));
+    const [from, to] = jest.mocked(fetchRangeReport).mock.calls[0];
+
+    expect(new Date(`${from}T00:00:00`).getDay()).toBe(1);
+    expect(new Date(`${to}T00:00:00`).getDay()).toBe(0);
+    expect(screen.getByRole('button', { name: 'Next week' })).toBeDisabled();
+    // Updating figures is a monthly action, so it is not offered for a week.
+    expect(screen.queryByRole('button', { name: 'Update figures now' })).toBeNull();
+
+    await fireEvent.press(screen.getByRole('button', { name: 'Previous week' }));
+    await waitFor(() => expect(fetchRangeReport).toHaveBeenCalledTimes(2));
+    expect(jest.mocked(fetchRangeReport).mock.calls[1][0] < from).toBe(true);
+  });
+
+  test('choosing a site narrows the report to that site', async () => {
+    await render(<ReportsScreen />);
+    await untilLoaded();
+
+    await fireEvent.press(await screen.findByRole('radio', { name: 'Warehouse' }));
+
+    await waitFor(() => expect(jest.mocked(fetchMonthlyReport).mock.lastCall?.[1]).toBe('site-2'));
   });
 
   test('the month cannot be changed while its figures are being updated', async () => {

@@ -65,3 +65,23 @@ export function parseCalendarDate(isoDate: string): Date {
   const [year, month, day] = isoDate.split('-').map(Number);
   return new Date(year, month - 1, day);
 }
+
+/** Moves a "YYYY-MM-DD" date forwards or backwards by a number of days. */
+export function addDays(isoDate: string, change: number): string {
+  const date = parseCalendarDate(isoDate);
+  return toIsoDate(new Date(date.getFullYear(), date.getMonth(), date.getDate() + change));
+}
+
+/** The Monday of the week a "YYYY-MM-DD" date falls in. Weeks run Monday to Sunday. */
+export function mondayOf(isoDate: string): string {
+  // getDay() counts from Sunday (0), so Monday is 1 and Sunday is six days after its Monday.
+  const daysSinceMonday = (parseCalendarDate(isoDate).getDay() + 6) % 7;
+  return addDays(isoDate, -daysSinceMonday);
+}
+
+/** "2026-11-23" and "2026-11-29" -> "23 Nov to 29 Nov 2026". */
+export function formatDateRange(firstDay: string, lastDay: string): string {
+  const first = parseCalendarDate(firstDay).toLocaleDateString([], { day: 'numeric', month: 'short' });
+  const last = parseCalendarDate(lastDay).toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' });
+  return `${first} to ${last}`;
+}
