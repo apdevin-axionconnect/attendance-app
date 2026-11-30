@@ -39,6 +39,8 @@ export const auth = betterAuth({
   advanced: {
     // UUID ids, so profiles.id can reference "user".id (see db/schema.sql).
     database: { generateId: 'uuid' },
+    // Where to read the real client address when the server sits behind a proxy (see config.ts).
+    ...(config.clientIpHeader ? { ipAddress: { ipAddressHeaders: [config.clientIpHeader] } } : {}),
   },
 
   trustedOrigins: config.isDevelopment

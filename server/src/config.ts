@@ -37,6 +37,15 @@ export const config = {
   port: Number(process.env.PORT ?? 3000),
   isDevelopment: process.env.NODE_ENV === 'development',
 
+  /**
+   * Behind a proxy every request seems to come from the proxy itself. This
+   * names the header in which the proxy passes on the real client address, so
+   * the login rate limiter counts per person and not everyone together.
+   * Unset, the sign-in library's own default ("x-forwarded-for") is used,
+   * which is what most hosts send.
+   */
+  clientIpHeader: process.env.CLIENT_IP_HEADER || null,
+
   /** Address of face-service/. Leave unset to run without face verification. */
   faceServiceUrl: process.env.FACE_SERVICE_URL || null,
   /** Shared secret, the same value as FACE_SERVICE_KEY in face-service/.env. */

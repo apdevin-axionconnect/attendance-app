@@ -46,3 +46,69 @@ jobs:
       - run: npm ci
       - run: npm run typecheck
       - run: npm test
+
+  containers:
+    # Builds the two images exactly as a host would, starts them with made-up
+    # settings, and checks they answer and stop cleanly. No real database or
+    # secret is involved: the database address points at nothing on purpose,
+    # which also proves the API stays up when the database is unreachable.
+    name: Container images
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build the API image
+        run: docker build -f server/Dockerfile -t attendance-api .
+
+      - name: Build the face service image
+        run: docker build -f face-service/Dockerfile -t attendance-face .
+
+      - name: The API starts in production mode and answers
+        run: |
+          docker run -d --name api -p 3000:3000             -e NODE_ENV=production             -e BETTER_AUTH_URL=https://attendance.example.com             -e BETTER_AUTH_SECRET=ci-only-not-a-real-secret             -e DATABASE_URL=postgresql://nobody:nothing@127.0.0.1:1/none             attendance-api
+          for attempt in $(seq 1 30); do
+            curl --fail --silent http://127.0.0.1:3000/api/health && break
+            sleep 1
+          done
+          curl --fail --silent --show-error http://127.0.0.1:3000/api/health
+          curl --fail --silent --show-error --output /dev/null http://127.0.0.1:3000/admin/
+
+      - name: The API stops cleanly when the host asks
+        run: |
+          started=$(date +%s)
+          docker stop -t 20 api
+          took=$(( $(date +%s) - started ))
+          docker logs api | tail -n 5
+          echo "exit code $(docker inspect api --format '{{.State.ExitCode}}'), stopped in ${took}s"
+          test "$(docker inspect api --format '{{.State.ExitCode}}')" = "0"
+          test "$took" -lt 15
+
+      - name: The release command runs inside the image
+        # It cannot reach a database here, so it must fail, but with a connection
+        # error. A "module not found" would mean the image is missing something.
+        run: |
+          set +e
+          output=$(docker run --rm \
+            -e NODE_ENV=production \
+            -e BETTER_AUTH_URL=https://attendance.example.com \
+            -e BETTER_AUTH_SECRET=ci-only-not-a-real-secret \
+            -e DATABASE_URL=postgresql://nobody:nothing@127.0.0.1:1/none \
+            attendance-api node src/db/setup.ts 2>&1)
+          echo "$output" | tail -n 8
+          echo "$output" | grep -q "ECONNREFUSED"
+          found=$?
+          echo "$output" | grep -q "ERR_MODULE_NOT_FOUND"
+          missing=$?
+          set -e
+          test "$found" = "0"
+          test "$missing" != "0"
+
+      - name: The face service starts and answers
+        run: |
+          docker run -d --name face -p 8000:8000 -e FACE_SERVICE_KEY=ci-only-not-a-real-secret attendance-face
+          for attempt in $(seq 1 30); do
+            curl --fail --silent http://127.0.0.1:8000/health && break
+            sleep 1
+          done
+          curl --fail --silent --show-error http://127.0.0.1:8000/health
+

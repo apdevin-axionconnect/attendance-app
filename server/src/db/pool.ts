@@ -5,6 +5,13 @@ import { config } from '../config.ts';
 /** One shared connection pool to Neon for the whole server. */
 export const pool = new Pool({ connectionString: config.databaseUrl });
 
+// Neon closes connections that sit idle. Without this handler, Node treats
+// that as an unhandled error and the whole server stops. The pool simply
+// opens a new connection the next time one is needed.
+pool.on('error', (error) => {
+  console.error('An idle database connection was closed:', error.message);
+});
+
 /**
  * Runs database work on behalf of one signed-in user.
  *

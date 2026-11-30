@@ -14,6 +14,9 @@ const PUNCHES_CHANGED_MESSAGE = JSON.stringify({ type: 'punches_changed' });
 const PING_EVERY_MS = 30_000;
 const MAX_INCOMING_MESSAGE_BYTES = 1024;
 
+/** The WebSocket close code that tells a client the server is shutting down. */
+const GOING_AWAY = 1001;
+
 /**
  * Live updates for the admin board (Exercise 6), over a WebSocket.
  *
@@ -25,8 +28,12 @@ const MAX_INCOMING_MESSAGE_BYTES = 1024;
  * real rows through the normal API, where the usual permission checks
  * apply, and a phone that missed messages while offline simply refetches
  * when it reconnects.
+ *
+ * Returns a function that closes every open connection, for when the
+ * server is shutting down. These connections stay open for hours, so
+ * without it the server could never finish stopping.
  */
-export function attachLiveUpdates(server: Server): void {
+export function attachLiveUpdates(server: Server): () => void {
   // The phone never needs to send anything, so large incoming messages are refused.
   const webSocketServer = new WebSocketServer({ noServer: true, maxPayload: MAX_INCOMING_MESSAGE_BYTES });
 
@@ -61,6 +68,13 @@ export function attachLiveUpdates(server: Server): void {
       connection.on('error', () => connection.terminate());
     });
   });
+
+  return function closeLiveUpdates() {
+    for (const connection of webSocketServer.clients) {
+      // 1001 is the standard "the server is going away" code. The phone reconnects by itself.
+      connection.close(GOING_AWAY, 'Server restarting');
+    }
+  };
 }
 
 /** The organisation the caller manages, or null if they are not a signed-in admin or manager. */

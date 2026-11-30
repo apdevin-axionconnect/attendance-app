@@ -118,23 +118,20 @@ an Android app with the package name `com.attendance.app`, download
 `"googleServicesFile": "./google-services.json"` under `expo.android` in
 `app.json`, and upload the FCM key with `eas credentials`.
 
-## Releasing an APK (Exercise 10)
+## Deploying
 
-1. **Host the API on HTTPS.** Pilot users are not on your Wi-Fi, and Android
-   release builds refuse plain `http://` addresses. Any Node host works: the
-   start command is `npm start` in `server/`, and it needs the same variables
-   as `server/.env` (with `NODE_ENV=production` and `BETTER_AUTH_URL` set to
-   the public HTTPS address). `/api/health` is there for the host's health check.
-2. Host the face service the same way if you use it.
-3. Set `EXPO_PUBLIC_API_URL` to the public address for the build
-   (`eas env:create`, or an `env` block in `eas.json`).
-4. Build and share the link EAS prints:
+`docs/deployment.md` is the runbook: every setting, the container images for
+the API and the face service, building the phone app with EAS, the order of a
+release, and the list of things to decide before real users arrive.
 
-   ```bash
-   eas build --profile preview --platform android
-   ```
+In short:
 
-5. Free hosts put an idle server to sleep, which also stops the hourly jobs.
+1. Host the API on HTTPS with `NODE_ENV=production`. Build it with
+   `docker build -f server/Dockerfile -t attendance-api .` from the repository
+   root, or run `npm ci --omit=dev && npm run db:setup && npm start` in `server/`.
+2. Give the app the public address (`eas env:create ... EXPO_PUBLIC_API_URL`)
+   and build it: `eas build --profile preview --platform android`.
+3. Free hosts put an idle server to sleep, which also stops the hourly jobs.
    `.github/workflows/keep-alive.yml` pings the API every 10 minutes; set the
    repository variable `API_URL` to switch it on.
 

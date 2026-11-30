@@ -26,6 +26,8 @@ const SETTLE_MS = 500;
 type Listener = {
   /** Resolves to 'open', or to the HTTP status the server refused the connection with. */
   connected: Promise<'open' | number>;
+  /** Settles with the close code when the connection ends. */
+  closed: Promise<number>;
   /** Every message received so far. */
   messages: string[];
   close: () => void;
@@ -42,6 +44,7 @@ function wait(milliseconds: number): Promise<void> {
  */
 describeWithDatabase('live updates', () => {
   let server: Server;
+  let closeLiveUpdates: () => void;
   let liveUrl: string;
   let admin: TestUser;
   let staff: TestUser;
@@ -61,7 +64,10 @@ describeWithDatabase('live updates', () => {
       socket.on('error', () => {}); // a refused connection also raises an error; the status above is what matters
     });
 
-    const listener = { connected, messages, close: () => socket.terminate() };
+    /** Settles with the close code when the connection ends. */
+    const closed = new Promise<number>((resolve) => socket.on('close', (code) => resolve(code)));
+
+    const listener = { connected, closed, messages, close: () => socket.terminate() };
     openListeners.push(listener);
     return listener;
   }
@@ -69,7 +75,7 @@ describeWithDatabase('live updates', () => {
   beforeAll(async () => {
     // A real listening server on a free port, because a WebSocket needs one.
     server = app.listen(0);
-    attachLiveUpdates(server);
+    closeLiveUpdates = attachLiveUpdates(server);
     liveUrl = `ws://127.0.0.1:${(server.address() as AddressInfo).port}/api/live`;
 
     admin = await signUp('Asha Admin');
@@ -133,5 +139,16 @@ describeWithDatabase('live updates', () => {
     await wait(SETTLE_MS);
 
     expect(JSON.parse(ownAdmin.messages[0])).toEqual({ type: 'punches_changed' });
+  });
+
+  test('when the server shuts down, open connections are closed, so the server can finish stopping', async () => {
+    const ownAdmin = listenAs(admin);
+    await ownAdmin.connected;
+
+    closeLiveUpdates();
+
+    // 1001 is "the server is going away": the phone treats it as a reason to reconnect.
+    expect(await ownAdmin.closed).toBe(1001);
+    // afterAll then waits for server.close; with a connection still open it would never return.
   });
 });

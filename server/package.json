@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "node --env-file=.env --watch src/index.ts",
-    "start": "node --env-file=.env src/index.ts",
-    "db:setup": "node --env-file=.env src/db/setup.ts",
+    "start": "node --env-file-if-exists=.env src/index.ts",
+    "db:setup": "node --env-file-if-exists=.env src/db/setup.ts",
     "typecheck": "tsc --noEmit",
     "test": "node --env-file-if-exists=.env --experimental-vm-modules node_modules/jest/bin/jest.js",
     "test:policy": "node --env-file=.env scripts/compare-policy-with-sql.ts",

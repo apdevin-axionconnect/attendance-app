@@ -1,0 +1,18 @@
+# Kept out of every image build. Most importantly: secrets and local settings.
+**/.env
+**/.env.*
+!**/.env.example
+**/.neon
+
+**/node_modules
+**/.venv
+**/__pycache__
+face-service/models
+face-service/photos
+
+.git
+.github
+docs
+mobile
+**/tests
+**/*.test.ts
