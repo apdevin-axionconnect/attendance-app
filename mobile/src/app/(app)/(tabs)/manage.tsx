@@ -31,6 +31,12 @@ const MANAGE_LINKS: ManageLink[] = [
     href: '/correction-approvals',
   },
   {
+    title: 'Contractors',
+    subtitle: 'Agencies, their people and headcount limits',
+    icon: 'briefcase-outline',
+    href: '/contractors',
+  },
+  {
     title: 'Attendance rules',
     subtitle: 'Half days, overtime and face mismatches',
     icon: 'options-outline',

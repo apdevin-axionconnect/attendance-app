@@ -29,10 +29,12 @@ async function reportLines(
   client: PoolClient,
   orgId: string,
   period: { firstDay: string; dayAfterLast: string },
-  siteId: string | null,
+  filter: { siteId: string | null; contractorId: string | null },
 ) {
   const result = await client.query(
     `SELECT m.id AS membership_id, p.full_name,
+            -- null for the organisation's own employees
+            c.name AS contractor_name,
             count(*) FILTER (WHERE d.status = 'present')::int  AS present_days,
             count(*) FILTER (WHERE d.status = 'late')::int     AS late_days,
             count(*) FILTER (WHERE d.status = 'half_day')::int AS half_days,
@@ -42,16 +44,18 @@ async function reportLines(
             COALESCE(sum(d.overtime_minutes), 0)::int AS overtime_minutes
        FROM memberships m
        JOIN profiles p ON p.id = m.user_id
+       LEFT JOIN contractors c ON c.id = m.contractor_id
        LEFT JOIN attendance_days d
               ON d.membership_id = m.id
              AND d.work_date >= $2::date
              AND d.work_date <  $3::date
       WHERE m.org_id = $1 AND m.status = 'active'
+        AND ($5::uuid IS NULL OR m.contractor_id = $5)
         AND ($4::uuid IS NULL OR EXISTS (
               SELECT 1 FROM site_assignments sa WHERE sa.site_id = $4 AND sa.membership_id = m.id))
-      GROUP BY m.id, p.full_name
+      GROUP BY m.id, p.full_name, c.name
       ORDER BY p.full_name`,
-    [orgId, period.firstDay, period.dayAfterLast, siteId],
+    [orgId, period.firstDay, period.dayAfterLast, filter.siteId, filter.contractorId],
   );
   return result.rows;
 }
@@ -69,13 +73,14 @@ reportsRouter.get('/reports/monthly', requireSession, async (req, res) => {
   const userId: string = res.locals.userId;
   const firstDay = firstDayOfMonth(req.query.month);
   const siteId = readOptionalId(req.query.site_id, 'site_id');
+  const contractorId = readOptionalId(req.query.contractor_id, 'contractor_id');
   const [year, month] = firstDay.split('-').map(Number);
   // Month 12 + 1 rolls over to January of the next year by itself.
   const dayAfterLast = new Date(Date.UTC(year, month, 1)).toISOString().slice(0, firstDay.length);
 
   const rows = await withUserContext(userId, async (client) => {
     const me = await requireManager(client, userId);
-    return reportLines(client, me.org_id, { firstDay, dayAfterLast }, siteId);
+    return reportLines(client, me.org_id, { firstDay, dayAfterLast }, { siteId, contractorId });
   });
 
   res.json(rows);
@@ -91,6 +96,7 @@ reportsRouter.get('/reports/range', requireSession, async (req, res) => {
   const from = readRequiredDate(req.query.from, 'from');
   const to = readRequiredDate(req.query.to, 'to');
   const siteId = readOptionalId(req.query.site_id, 'site_id');
+  const contractorId = readOptionalId(req.query.contractor_id, 'contractor_id');
 
   const dayCount = (Date.parse(to) - Date.parse(from)) / MILLISECONDS_PER_DAY + 1;
   if (dayCount < 1) {
@@ -102,7 +108,7 @@ reportsRouter.get('/reports/range', requireSession, async (req, res) => {
 
   const rows = await withUserContext(userId, async (client) => {
     const me = await requireManager(client, userId);
-    return reportLines(client, me.org_id, { firstDay: from, dayAfterLast: addDays(to, 1) }, siteId);
+    return reportLines(client, me.org_id, { firstDay: from, dayAfterLast: addDays(to, 1) }, { siteId, contractorId });
   });
 
   res.json(rows);

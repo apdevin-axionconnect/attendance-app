@@ -1,5 +1,5 @@
 import { ChipGroup } from '@/components/ui/chip-group';
-import { fetchSites } from '@/lib/api';
+import { fetchContractors, fetchSites } from '@/lib/api';
 import { useAsyncData } from '@/lib/use-async-data';
 
 type SiteFilterProps = {
@@ -27,6 +27,31 @@ export function SiteFilter({ selected, onSelect }: SiteFilterProps) {
       options={[{ value: ALL_SITES, label: 'All sites' }, ...sites.map((site) => ({ value: site.id, label: site.name }))]}
       selected={selected ?? ALL_SITES}
       onSelect={(value) => onSelect(value === ALL_SITES ? null : value)}
+    />
+  );
+}
+
+const ALL_CONTRACTORS = 'all';
+
+/**
+ * The same kind of filter for contractors. It draws nothing for an
+ * organisation that has no contractors.
+ */
+export function ContractorFilter({ selected, onSelect }: SiteFilterProps) {
+  const { data: contractors } = useAsyncData(fetchContractors);
+
+  if (!contractors || contractors.length === 0) {
+    return null;
+  }
+
+  return (
+    <ChipGroup
+      options={[
+        { value: ALL_CONTRACTORS, label: 'Everyone' },
+        ...contractors.map((contractor) => ({ value: contractor.id, label: contractor.name })),
+      ]}
+      selected={selected ?? ALL_CONTRACTORS}
+      onSelect={(value) => onSelect(value === ALL_CONTRACTORS ? null : value)}
     />
   );
 }

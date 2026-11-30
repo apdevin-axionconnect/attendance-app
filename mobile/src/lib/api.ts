@@ -218,6 +218,8 @@ export type MonthlyReportRow = {
   leave_days: number;
   worked_minutes: number;
   overtime_minutes: number;
+  /** The agency the person comes from, or null for the organisation's own employees. */
+  contractor_name?: string | null;
 };
 
 export function fetchShifts(): Promise<ManagedShift[]> {
@@ -241,18 +243,25 @@ export function setShiftAssignment(shiftId: string, membershipId: string, isAssi
   return request(isAssigned ? 'PUT' : 'DELETE', `/api/shifts/${shiftId}/members/${membershipId}`);
 }
 
-/** month is written "YYYY-MM". With a site id, only the people assigned to that site. */
-export function fetchMonthlyReport(month: string, siteId: string | null = null): Promise<MonthlyReportRow[]> {
-  return request('GET', `/api/reports/monthly?month=${month}${siteQuery(siteId)}`);
+/** Narrows a report to the people at one site, from one contractor, or both. null means everyone. */
+export type ReportFilter = { siteId: string | null; contractorId: string | null };
+
+const NO_FILTER: ReportFilter = { siteId: null, contractorId: null };
+
+/** month is written "YYYY-MM". */
+export function fetchMonthlyReport(month: string, filter: ReportFilter = NO_FILTER): Promise<MonthlyReportRow[]> {
+  return request('GET', `/api/reports/monthly?month=${month}${filterQuery(filter)}`);
 }
 
 /** The same report for any run of days, both ends included and written "YYYY-MM-DD". */
-export function fetchRangeReport(from: string, to: string, siteId: string | null = null): Promise<MonthlyReportRow[]> {
-  return request('GET', `/api/reports/range?from=${from}&to=${to}${siteQuery(siteId)}`);
+export function fetchRangeReport(from: string, to: string, filter: ReportFilter = NO_FILTER): Promise<MonthlyReportRow[]> {
+  return request('GET', `/api/reports/range?from=${from}&to=${to}${filterQuery(filter)}`);
 }
 
-function siteQuery(siteId: string | null): string {
-  return siteId ? `&site_id=${siteId}` : '';
+function filterQuery(filter: ReportFilter): string {
+  const site = filter.siteId ? `&site_id=${filter.siteId}` : '';
+  const contractor = filter.contractorId ? `&contractor_id=${filter.contractorId}` : '';
+  return site + contractor;
 }
 
 export function refreshMonthlyReport(month: string): Promise<void> {
@@ -442,4 +451,42 @@ export function saveAttendanceRules(rules: AttendanceRules): Promise<AttendanceR
 /** Forgets the phone a member clocks in from, so their next phone becomes theirs. */
 export function resetMemberPhone(membershipId: string): Promise<void> {
   return request('POST', `/api/members/${membershipId}/reset-phone`);
+}
+
+// ---------------------------------------------------------------------
+// Contractors: the outside agencies some members come from
+// ---------------------------------------------------------------------
+
+export type Contractor = {
+  id: string;
+  name: string;
+  /** The most active people this contractor may have here. null = no limit. */
+  headcount_limit: number | null;
+  /** How many active members come from it now. */
+  headcount: number;
+};
+
+/** One contractor with every active member, each marked as its person or not. */
+export type ContractorDetail = Pick<Contractor, 'id' | 'name' | 'headcount_limit'> & {
+  members: SiteMember[];
+};
+
+export function fetchContractors(): Promise<Contractor[]> {
+  return request('GET', '/api/contractors');
+}
+
+export function createContractor(name: string, headcountLimit: number | null): Promise<Contractor> {
+  return request('POST', '/api/contractors', { name, headcount_limit: headcountLimit });
+}
+
+export function fetchContractorDetail(contractorId: string): Promise<ContractorDetail> {
+  return request('GET', `/api/contractors/${contractorId}`);
+}
+
+export function deleteContractor(contractorId: string): Promise<void> {
+  return request('DELETE', `/api/contractors/${contractorId}`);
+}
+
+export function setContractorMember(contractorId: string, membershipId: string, isAssigned: boolean): Promise<void> {
+  return request(isAssigned ? 'PUT' : 'DELETE', `/api/contractors/${contractorId}/members/${membershipId}`);
 }

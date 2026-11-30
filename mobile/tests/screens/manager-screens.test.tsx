@@ -6,6 +6,7 @@ import LiveScreen from '@/app/(app)/(tabs)/live';
 import {
   type BoardEntry,
   fetchBoard,
+  fetchContractors,
   fetchFlaggedPunches,
   fetchMonthlyReport,
   fetchRangeReport,
@@ -19,6 +20,7 @@ import {
 
 jest.mock('@/lib/api', () => ({
   fetchBoard: jest.fn(),
+  fetchContractors: jest.fn(),
   fetchFlaggedPunches: jest.fn(),
   fetchMonthlyReport: jest.fn(),
   fetchRangeReport: jest.fn(),
@@ -74,6 +76,7 @@ beforeEach(() => {
   jest.mocked(fetchMonthlyReport).mockResolvedValue(REPORT);
   jest.mocked(fetchRangeReport).mockResolvedValue([REPORT[0]]);
   jest.mocked(fetchSites).mockResolvedValue(SITES);
+  jest.mocked(fetchContractors).mockResolvedValue([{ id: 'c1', name: 'BuildRight', headcount_limit: null, headcount: 1 }]);
   jest.mocked(reviewPunch).mockResolvedValue(undefined);
   jest.mocked(refreshMonthlyReport).mockResolvedValue(undefined);
 });
@@ -213,7 +216,22 @@ describe('the monthly report', () => {
 
     await fireEvent.press(await screen.findByRole('radio', { name: 'Warehouse' }));
 
-    await waitFor(() => expect(jest.mocked(fetchMonthlyReport).mock.lastCall?.[1]).toBe('site-2'));
+    await waitFor(() =>
+      expect(jest.mocked(fetchMonthlyReport).mock.lastCall?.[1]).toEqual({ siteId: 'site-2', contractorId: null }),
+    );
+  });
+
+  test("choosing a contractor narrows the report to that contractor's people, and each line names its contractor", async () => {
+    jest.mocked(fetchMonthlyReport).mockResolvedValue([{ ...REPORT[0], contractor_name: 'BuildRight' }]);
+    await render(<ReportsScreen />);
+    await untilLoaded();
+
+    await fireEvent.press(await screen.findByRole('radio', { name: 'BuildRight' }));
+
+    await waitFor(() =>
+      expect(jest.mocked(fetchMonthlyReport).mock.lastCall?.[1]).toEqual({ siteId: null, contractorId: 'c1' }),
+    );
+    expect(screen.getByText('From BuildRight')).toBeOnTheScreen();
   });
 
   test('the month cannot be changed while its figures are being updated', async () => {

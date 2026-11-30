@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 
 import { BackButton } from '@/components/back-button';
-import { SiteFilter } from '@/components/site-filter';
+import { ContractorFilter, SiteFilter } from '@/components/site-filter';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { ChipGroup } from '@/components/ui/chip-group';
@@ -37,12 +37,15 @@ export default function ReportsScreen() {
   const [month, setMonth] = useState(() => toMonthKey(new Date()));
   const [weekStart, setWeekStart] = useState(() => mondayOf(toIsoDate(new Date())));
   const [siteId, setSiteId] = useState<string | null>(null);
+  const [contractorId, setContractorId] = useState<string | null>(null);
   const weekEnd = addDays(weekStart, DAYS_IN_WEEK - 1);
 
-  const loadReport = useCallback(
-    () => (periodKind === 'month' ? fetchMonthlyReport(month, siteId) : fetchRangeReport(weekStart, weekEnd, siteId)),
-    [periodKind, month, weekStart, weekEnd, siteId],
-  );
+  const loadReport = useCallback(() => {
+    const filter = { siteId, contractorId };
+    return isMonthKind(periodKind)
+      ? fetchMonthlyReport(month, filter)
+      : fetchRangeReport(weekStart, weekEnd, filter);
+  }, [periodKind, month, weekStart, weekEnd, siteId, contractorId]);
   const { data: rows, error, isLoading, reload } = useAsyncData(loadReport);
   const [busyAction, setBusyAction] = useState<'refresh' | 'export' | null>(null);
   const [actionError, setActionError] = useState<string | null>(null);
@@ -92,6 +95,7 @@ export default function ReportsScreen() {
 
       <ChipGroup options={PERIOD_KINDS} selected={periodKind} onSelect={setPeriodKind} />
       <SiteFilter selected={siteId} onSelect={setSiteId} />
+      <ContractorFilter selected={contractorId} onSelect={setContractorId} />
 
       <View style={styles.monthPicker}>
         <MonthArrow
@@ -174,6 +178,10 @@ const PERIOD_KINDS: { value: PeriodKind; label: string }[] = [
 
 const DAYS_IN_WEEK = 7;
 
+function isMonthKind(kind: PeriodKind): boolean {
+  return kind === 'month';
+}
+
 /** The five kinds of day, in the order they are drawn along each bar. */
 const DAY_KINDS = [
   { field: 'present_days', label: 'Present', color: colors.success },
@@ -201,6 +209,7 @@ function ReportCard({ row }: { row: MonthlyReportRow }) {
   return (
     <Card>
       <Text style={typography.heading}>{row.full_name}</Text>
+      {row.contractor_name ? <Text style={typography.caption}>From {row.contractor_name}</Text> : null}
 
       <View style={styles.bar} accessible accessibilityLabel={summary || 'No days recorded'}>
         {countedKinds.map((kind) => (

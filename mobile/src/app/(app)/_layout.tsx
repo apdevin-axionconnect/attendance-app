@@ -68,6 +68,8 @@ function AppScreens({ userId }: { userId: string }) {
         <Stack.Screen name="correction-approvals" />
         <Stack.Screen name="export-keys" />
         <Stack.Screen name="attendance-rules" />
+        <Stack.Screen name="contractors" />
+        <Stack.Screen name="contractor/[contractorId]" />
       </Stack.Protected>
 
       <Stack.Protected guard={!hasOrganisation}>
