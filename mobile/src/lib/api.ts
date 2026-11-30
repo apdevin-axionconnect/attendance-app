@@ -384,3 +384,29 @@ export function fetchPendingCorrections(): Promise<PendingCorrection[]> {
 export function decideCorrection(correctionId: string, status: 'approved' | 'rejected'): Promise<void> {
   return request('PATCH', `/api/corrections/${correctionId}`, { status });
 }
+
+// ---------------------------------------------------------------------
+// Export keys: letting a payroll or HR system read the timesheets
+// ---------------------------------------------------------------------
+
+export type ExportKey = {
+  id: string;
+  name: string;
+  /** The last four characters of the key, to tell keys apart. */
+  key_ending: string;
+  created_at: string;
+  last_used_at: string | null;
+};
+
+export function fetchExportKeys(): Promise<ExportKey[]> {
+  return request('GET', '/api/export-keys');
+}
+
+/** The answer includes the key itself. It is never sent again. */
+export function createExportKey(name: string): Promise<ExportKey & { key: string }> {
+  return request('POST', '/api/export-keys', { name });
+}
+
+export function revokeExportKey(keyId: string): Promise<void> {
+  return request('DELETE', `/api/export-keys/${keyId}`);
+}

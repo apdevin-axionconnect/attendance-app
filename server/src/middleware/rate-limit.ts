@@ -83,3 +83,10 @@ export const leaveRequestLimit = limitPerUser({
   windowMs: ONE_HOUR_MS,
   message: 'Too many leave requests. Please try again later.',
 });
+
+/** A payroll system needs a handful of calls a day. Counted per export key. */
+export const exportApiLimit = limitPerUser({
+  max: 60,
+  windowMs: ONE_MINUTE_MS,
+  message: 'Too many export requests. Please wait a minute and try again.',
+});

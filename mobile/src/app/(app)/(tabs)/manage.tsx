@@ -14,6 +14,8 @@ type ManageLink = {
   subtitle: string;
   icon: keyof typeof Ionicons.glyphMap;
   href: Href;
+  /** Shown to admins only, not to managers. */
+  adminOnly?: boolean;
 };
 
 const MANAGE_LINKS: ManageLink[] = [
@@ -28,6 +30,13 @@ const MANAGE_LINKS: ManageLink[] = [
     icon: 'create-outline',
     href: '/correction-approvals',
   },
+  {
+    title: 'Export keys',
+    subtitle: 'Let payroll read the timesheets',
+    icon: 'key-outline',
+    href: '/export-keys',
+    adminOnly: true,
+  },
 ];
 
 /** Admin and manager tab: one menu for everything that sets up the organisation. */
@@ -41,7 +50,7 @@ export default function ManageScreen() {
       </View>
 
       <Card>
-        {MANAGE_LINKS.map((link) => (
+        {MANAGE_LINKS.filter((link) => !link.adminOnly || membership.role === 'admin').map((link) => (
           <ListRow
             key={link.title}
             title={link.title}
